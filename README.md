@@ -6,7 +6,7 @@ The project is being built as a portfolio application with a separate ASP.NET Co
 
 ## Current Status
 
-Exercise Management, the initial Workout Logging workflow, Workout History, and Phase 8 — Progress Tracking are complete for the current project scope. Phase 9 — Authentication now includes the ASP.NET Core Identity persistence foundation plus cookie-based registration, login, logout, and current-user session endpoints. The existing development current-user service remains temporarily active for application-data ownership until claims-based ownership replaces it.
+Exercise Management, the initial Workout Logging workflow, Workout History, and Phase 8 — Progress Tracking are complete for the current project scope. Phase 9 — Authentication now includes the ASP.NET Core Identity persistence foundation, cookie-based registration/login/logout/current-user endpoints, claims-based current-user resolution, authenticated-by-default API routing, and a development-only ownership-transfer path for moving existing local data from the original fixed development user to a real Identity account.
 
 ### Current Development Focus
 
@@ -19,8 +19,9 @@ The current development phase is **Authentication**:
 - Cookie-based registration/login/logout/current-user API
 - API-friendly 401/403 cookie behavior
 - Credential-enabled CORS for the React development origin
-- Keep the development current-user workflow temporarily so existing application features remain usable
-- Next: replace the development current-user implementation with claims-based authenticated identity
+- Resolve application ownership from the authenticated Identity user's `NameIdentifier` claim
+- Require authentication by default for API controller routes while keeping registration, login, health, OpenAPI, and Scalar explicitly anonymous where appropriate
+- Provide a Development-only authenticated ownership-transfer endpoint for adopting data created under the original fixed development user
 - Associate custom Exercises with authenticated users
 - Scope all user-owned resources to the authenticated identity
 - Verify ownership across Workouts, Body Measurements, Exercise Progress, strength volume, cardio aggregates, and history
@@ -601,7 +602,7 @@ Identity services are registered with:
 - Sign-in manager
 - Default token providers
 
-The existing `DevelopmentCurrentUserService` is deliberately retained temporarily so the current application remains usable while claims-based ownership is implemented.
+`ICurrentUserService` now resolves the current user through `AuthenticatedCurrentUserService`, which reads the authenticated Identity user's `NameIdentifier` claim. The original `DevelopmentCurrentUserService` is no longer registered for application ownership.
 
 The authentication API now provides:
 
@@ -623,7 +624,37 @@ The cookie is:
 
 The React development origin is allowed to send credentialed requests through CORS.
 
-Application data ownership still uses `DevelopmentCurrentUserService` in this step. That means authenticating proves session handling works, but Workouts, Body Measurements, Exercise ownership, and Progress data are not yet switched to the authenticated user's claims. That transition is the next authentication step.
+Application data ownership now uses the authenticated Identity user's GUID. API controller routes require authentication by default; registration and login remain anonymous, as do the health endpoint and development OpenAPI/Scalar documentation.
+
+Existing local data created before authentication can be transferred once through the Development-only `POST /api/development/adopt-development-data` endpoint. The endpoint requires authentication and transactionally moves Workouts, Body Measurements, and custom-Exercise ownership from the original fixed development-user GUID to the currently authenticated Identity account. The original user row is left intact for safe cleanup later.
+
+
+
+## Development Ownership Transfer
+
+Before authentication, local Workouts, Body Measurements, and custom Exercises were associated with the fixed development-user GUID:
+
+```text
+20000000-0000-0000-0000-000000000001
+```
+
+After claims-based authentication is enabled, a real Identity account can adopt that existing local data through:
+
+```http
+POST /api/development/adopt-development-data
+```
+
+The endpoint:
+
+- is available only in the Development environment
+- requires an authenticated Identity account
+- runs the ownership updates inside a database transaction
+- transfers Workout `UserId`
+- transfers Body Measurement `UserId`
+- transfers custom Exercise `CreatedByUserId`
+- is safe to call again; once all legacy records are moved it simply reports zero additional transfers
+
+The old development-user row is intentionally not deleted during this step.
 
 
 ## Database
@@ -1902,6 +1933,19 @@ dotnet ef migrations list
 - [x] Consolidate Progress Dashboard time-range controls
 - [x] Complete Phase 8 Progress dashboard polish
 
+
+### Future Progress Enhancements
+
+These are intentionally deferred until after the MVP authentication/deployment path:
+
+- Additional body-composition metrics
+- Longer/custom analytics ranges
+- Goal tracking
+- More advanced running analytics
+- Training-load/recovery modeling
+- Additional aggregate Exercise/category analytics
+
+
 ### Phase 9 — Authentication
 
 - [x] Add ASP.NET Core Identity persistence foundation
@@ -1910,9 +1954,10 @@ dotnet ef migrations list
 - [x] Add registration and login
 - [x] Add logout and current authenticated-user endpoint
 - [x] Configure Identity application cookie for API usage
-- [ ] Replace development current-user implementation
+- [x] Replace development current-user registration with claims-based current-user resolution
 - [ ] Associate custom Exercises with authenticated users
-- [ ] Scope all user-owned resources to authenticated identity
+- [x] Scope Workout, Body Measurement, and Progress ownership to authenticated identity
+- [ ] Complete custom Exercise visibility/edit ownership rules
 
 ### Phase 10 — Mobile / PWA
 

@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace FitnessTracker.Api.Controllers;
 
@@ -7,12 +8,17 @@ namespace FitnessTracker.Api.Controllers;
 public class HealthController : ControllerBase
 {
     [HttpGet]
+    [AllowAnonymous]
     public IActionResult Get()
     {
-        return Ok(new
-        {
-            status = "healthy",
-            application = "Fitness Tracker API"
-        });
+        return Ok(
+            new
+            {
+                status =
+                    "healthy",
+
+                application =
+                    "Fitness Tracker API",
+            });
     }
 }

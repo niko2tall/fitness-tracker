@@ -23,7 +23,10 @@ export async function apiRequest<T>(
 ): Promise<T> {
     const response = await fetch(
         `${API_BASE_URL}${normalizePath(path)}`,
-        options
+        {
+            ...options,
+            credentials: 'include',
+        }
     );
 
     if (!response.ok) {

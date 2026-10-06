@@ -1,14 +1,15 @@
 using System.Text.Json.Serialization;
 using FitnessTracker.Api.Data;
+using FitnessTracker.Api.Models;
 using FitnessTracker.Api.Services.BodyMeasurements;
 using FitnessTracker.Api.Services.Exercises;
 using FitnessTracker.Api.Services.Progress;
 using FitnessTracker.Api.Services.Users;
 using FitnessTracker.Api.Services.Workouts;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
-using FitnessTracker.Api.Models;
-using Microsoft.AspNetCore.Identity;
 
 var builder =
     WebApplication.CreateBuilder(args);
@@ -49,22 +50,38 @@ builder.Services
     .AddIdentity<ApplicationUser, IdentityRole<Guid>>(
         options =>
         {
-            options.User.RequireUniqueEmail = true;
+            options.User.RequireUniqueEmail =
+                true;
 
-            options.Password.RequiredLength = 8;
-            options.Password.RequireDigit = true;
-            options.Password.RequireLowercase = true;
-            options.Password.RequireUppercase = true;
-            options.Password.RequireNonAlphanumeric = false;
+            options.Password.RequiredLength =
+                8;
 
-            options.SignIn.RequireConfirmedEmail = false;
+            options.Password.RequireDigit =
+                true;
 
-            options.Lockout.AllowedForNewUsers = true;
-            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Password.RequireLowercase =
+                true;
+
+            options.Password.RequireUppercase =
+                true;
+
+            options.Password.RequireNonAlphanumeric =
+                false;
+
+            options.SignIn.RequireConfirmedEmail =
+                false;
+
+            options.Lockout.AllowedForNewUsers =
+                true;
+
+            options.Lockout.MaxFailedAccessAttempts =
+                5;
+
             options.Lockout.DefaultLockoutTimeSpan =
                 TimeSpan.FromMinutes(5);
         })
-    .AddEntityFrameworkStores<FitnessTrackerDbContext>()
+    .AddEntityFrameworkStores<
+        FitnessTrackerDbContext>()
     .AddDefaultTokenProviders();
 
 builder.Services.ConfigureApplicationCookie(
@@ -107,13 +124,24 @@ builder.Services.ConfigureApplicationCookie(
             };
     });
 
+builder.Services.AddAuthorization(
+    options =>
+    {
+        options.FallbackPolicy =
+            new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .Build();
+    });
+
+builder.Services.AddHttpContextAccessor();
+
 builder.Services.AddScoped<
     IExerciseService,
     ExerciseService>();
 
 builder.Services.AddScoped<
     ICurrentUserService,
-    DevelopmentCurrentUserService>();
+    AuthenticatedCurrentUserService>();
 
 builder.Services.AddScoped<
     IWorkoutService,
@@ -151,29 +179,19 @@ builder.Services.AddCors(
             });
     });
 
-var app = builder.Build();
+var app =
+    builder.Build();
 
 if (
     app.Environment
         .IsDevelopment()
 )
 {
-    await using var scope =
-        app.Services
-            .CreateAsyncScope();
+    app.MapOpenApi()
+        .AllowAnonymous();
 
-    var dbContext =
-        scope.ServiceProvider
-            .GetRequiredService<
-                FitnessTrackerDbContext>();
-
-    await DevelopmentDataInitializer
-        .EnsureDevelopmentUserAsync(
-            dbContext);
-
-    app.MapOpenApi();
-
-    app.MapScalarApiReference();
+    app.MapScalarApiReference()
+        .AllowAnonymous();
 }
 
 app.UseHttpsRedirection();
