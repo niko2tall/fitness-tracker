@@ -4,6 +4,13 @@ import {
 } from 'react-router-dom';
 
 import './App.css';
+import './styles/auth.css';
+
+import ProtectedRoute
+    from './components/auth/ProtectedRoute';
+
+import PublicOnlyRoute
+    from './components/auth/PublicOnlyRoute';
 
 import AppLayout
     from './components/layout/AppLayout';
@@ -20,11 +27,17 @@ import ExerciseHistoryPage
 import ExercisesPage
     from './pages/ExercisesPage';
 
+import LoginPage
+    from './pages/LoginPage';
+
 import NotFoundPage
     from './pages/NotFoundPage';
 
 import ProgressPage
     from './pages/ProgressPage';
+
+import RegisterPage
+    from './pages/RegisterPage';
 
 import WorkoutHistoryPage
     from './pages/WorkoutHistoryPage';
@@ -38,69 +51,99 @@ import WorkoutSessionPage
 function App() {
     return (
         <Routes>
-            <Route element={<AppLayout />}>
+            <Route
+                element={
+                    <PublicOnlyRoute />
+                }
+            >
                 <Route
-                    path="/"
+                    path="/login"
                     element={
-                        <DashboardPage />
+                        <LoginPage />
                     }
                 />
 
                 <Route
-                    path="/exercises"
+                    path="/register"
                     element={
-                        <ExercisesPage />
+                        <RegisterPage />
                     }
                 />
+            </Route>
 
+            <Route
+                element={
+                    <ProtectedRoute />
+                }
+            >
                 <Route
-                    path="/workouts"
                     element={
-                        <WorkoutsPage />
+                        <AppLayout />
                     }
-                />
+                >
+                    <Route
+                        path="/"
+                        element={
+                            <DashboardPage />
+                        }
+                    />
 
-                <Route
-                    path="/workouts/:workoutId"
-                    element={
-                        <WorkoutSessionPage />
-                    }
-                />
+                    <Route
+                        path="/exercises"
+                        element={
+                            <ExercisesPage />
+                        }
+                    />
 
-                <Route
-                    path="/history"
-                    element={
-                        <WorkoutHistoryPage />
-                    }
-                />
+                    <Route
+                        path="/workouts"
+                        element={
+                            <WorkoutsPage />
+                        }
+                    />
 
-                <Route
-                    path="/progress"
-                    element={
-                        <ProgressPage />
-                    }
-                />
+                    <Route
+                        path="/workouts/:workoutId"
+                        element={
+                            <WorkoutSessionPage />
+                        }
+                    />
 
-                <Route
-                    path="/progress/exercises/:exerciseId"
-                    element={
-                        <ExerciseHistoryPage />
-                    }
-                />
+                    <Route
+                        path="/history"
+                        element={
+                            <WorkoutHistoryPage />
+                        }
+                    />
 
-                <Route
-                    path="/progress/body"
-                    element={
-                        <BodyMeasurementsPage />
-                    }
-                />
+                    <Route
+                        path="/progress"
+                        element={
+                            <ProgressPage />
+                        }
+                    />
 
-                <Route
-                    path="*"
-                    element={
-                        <NotFoundPage />
-                    }
-                />
+                    <Route
+                        path="/progress/exercises/:exerciseId"
+                        element={
+                            <ExerciseHistoryPage />
+                        }
+                    />
+
+                    <Route
+                        path="/progress/body"
+                        element={
+                            <BodyMeasurementsPage />
+                        }
+                    />
+
+                    <Route
+                        path="*"
+                        element={
+                            <NotFoundPage />
+                        }
+                    />
+                </Route>
             </Route>
         </Routes>
     );

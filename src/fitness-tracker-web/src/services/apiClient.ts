@@ -17,6 +17,23 @@ interface ApiProblemDetails {
     errors?: Record<string, string[]>;
 }
 
+export class ApiError extends Error {
+    readonly status: number;
+
+    constructor(
+        message: string,
+        status: number
+    ) {
+        super(message);
+
+        this.name =
+            'ApiError';
+
+        this.status =
+            status;
+    }
+}
+
 export async function apiRequest<T>(
     path: string,
     options: RequestInit = {}
@@ -31,9 +48,14 @@ export async function apiRequest<T>(
 
     if (!response.ok) {
         const message =
-            await getApiErrorMessage(response);
+            await getApiErrorMessage(
+                response
+            );
 
-        throw new Error(message);
+        throw new ApiError(
+            message,
+            response.status
+        );
     }
 
     if (response.status === 204) {
@@ -43,7 +65,9 @@ export async function apiRequest<T>(
     return response.json() as Promise<T>;
 }
 
-function normalizePath(path: string): string {
+function normalizePath(
+    path: string
+): string {
     return path.startsWith('/')
         ? path
         : `/${path}`;
@@ -68,15 +92,23 @@ async function getApiErrorMessage(
 
         if (problem.errors) {
             const validationMessages =
-                Object.values(problem.errors)
+                Object.values(
+                    problem.errors
+                )
                     .flat()
                     .filter(
                         (message) =>
-                            message.trim().length > 0
+                            message
+                                .trim()
+                                .length > 0
                     );
 
-            if (validationMessages.length > 0) {
-                return validationMessages.join(' ');
+            if (
+                validationMessages.length >
+                0
+            ) {
+                return validationMessages
+                    .join(' ');
             }
         }
 

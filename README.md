@@ -6,7 +6,7 @@ The project is being built as a portfolio application with a separate ASP.NET Co
 
 ## Current Status
 
-Exercise Management, the initial Workout Logging workflow, Workout History, and Phase 8 — Progress Tracking are complete for the current project scope. Phase 9 — Authentication now includes the ASP.NET Core Identity persistence foundation, cookie-based registration/login/logout/current-user endpoints, claims-based current-user resolution, authenticated-by-default API routing, and a development-only ownership-transfer path for moving existing local data from the original fixed development user to a real Identity account.
+Exercise Management, the initial Workout Logging workflow, Workout History, and Phase 8 — Progress Tracking are complete for the current project scope. Phase 9 — Authentication now includes ASP.NET Core Identity, cookie-based authentication, claims-based ownership, authenticated-by-default API routing, development-data ownership transfer, React session restoration, login and registration screens, protected client routes, and user-facing logout.
 
 ### Current Development Focus
 
@@ -221,6 +221,9 @@ fitness-tracker
 │   └── fitness-tracker-web
 │       ├── src
 │       │   ├── components
+│       │   │   ├── auth
+│       │   │   │   ├── ProtectedRoute.tsx
+│       │   │   │   └── PublicOnlyRoute.tsx
 │       │   │   ├── bodyMeasurements
 │       │   │   │   ├── BodyMeasurementCard.tsx
 │       │   │   │   ├── BodyMeasurementDialog.tsx
@@ -265,11 +268,16 @@ fitness-tracker
 │       │   │       ├── WorkoutHistoryMetrics.tsx
 │       │   │       └── WorkoutSummaryCard.tsx
 │       │   │
+│       │   ├── contexts
+│       │   │   └── AuthContext.tsx
+│       │   │
 │       │   ├── pages
 │       │   │   ├── BodyMeasurementsPage.tsx
 │       │   │   ├── DashboardPage.tsx
+│       │   │   ├── LoginPage.tsx
 │       │   │   ├── ExerciseHistoryPage.tsx
 │       │   │   ├── ProgressPage.tsx
+│       │   │   ├── RegisterPage.tsx
 │       │   │   ├── ExercisesPage.tsx
 │       │   │   ├── NotFoundPage.tsx
 │       │   │   ├── WorkoutHistoryPage.tsx
@@ -278,6 +286,7 @@ fitness-tracker
 │       │   │
 │       │   ├── services
 │       │   │   ├── api.ts
+│       │   │   ├── authApi.ts
 │       │   │   ├── apiClient.ts
 │       │   │   ├── bodyMeasurementsApi.ts
 │       │   │   ├── exercisesApi.ts
@@ -290,6 +299,7 @@ fitness-tracker
 │       │   │   └── workoutsApi.ts
 │       │   │
 │       │   ├── styles
+│       │   │   ├── auth.css
 │       │   │   ├── bodyMeasurements.css
 │       │   │   ├── completedWorkout.css
 │       │   │   ├── dashboard.css
@@ -304,6 +314,7 @@ fitness-tracker
 │       │   │   └── workouts.css
 │       │   │
 │       │   ├── types
+│       │   │   ├── auth.ts
 │       │   │   ├── bodyMeasurement.ts
 │       │   │   ├── exercise.ts
 │       │   │   ├── progress.ts
@@ -655,6 +666,50 @@ The endpoint:
 - is safe to call again; once all legacy records are moved it simply reports zero additional transfers
 
 The old development-user row is intentionally not deleted during this step.
+
+
+
+## React Authentication Experience
+
+The React application now has a persistent authentication context around the router.
+
+`AuthProvider` restores the current session through:
+
+```http
+GET /api/auth/me
+```
+
+and represents four session states:
+
+```text
+loading
+authenticated
+anonymous
+error
+```
+
+Anonymous users who request protected application routes are redirected to `/login`. The requested React Router location is retained so successful login or registration can return the user to the original destination.
+
+Public authentication routes:
+
+```text
+/login
+/register
+```
+
+Authenticated users visiting those routes are redirected back to the Dashboard.
+
+The shared frontend API client sends:
+
+```text
+credentials: 'include'
+```
+
+for every API request so the HTTP-only Identity cookie can authenticate the request.
+
+The main application navigation displays the authenticated user's display name and email and exposes Sign Out. Successful logout clears the server-side Identity cookie, resets React authentication state, and returns the browser to `/login`.
+
+Authentication credentials are never stored in React state, local storage, or session storage. React stores only the user profile returned by `/api/auth/me`; the actual session credential remains in the HTTP-only cookie.
 
 
 ## Database
