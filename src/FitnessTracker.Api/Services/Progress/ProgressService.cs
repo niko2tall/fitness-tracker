@@ -18,7 +18,9 @@ public class ProgressService :
         FitnessTrackerDbContext dbContext,
         ICurrentUserService currentUserService)
     {
-        _dbContext = dbContext;
+        _dbContext =
+            dbContext;
+
         _currentUserService =
             currentUserService;
     }
@@ -30,23 +32,28 @@ public class ProgressService :
             CancellationToken cancellationToken
                 = default)
     {
+        var currentUserId =
+            _currentUserService
+                .CurrentUserId;
+
         var exercise =
             await _dbContext.Exercises
                 .AsNoTracking()
                 .SingleOrDefaultAsync(
                     exercise =>
                         exercise.Id ==
-                        exerciseId,
+                            exerciseId &&
+                        (
+                            !exercise.IsCustom ||
+                            exercise.CreatedByUserId ==
+                                currentUserId
+                        ),
                     cancellationToken);
 
         if (exercise is null)
         {
             return null;
         }
-
-        var currentUserId =
-            _currentUserService
-                .CurrentUserId;
 
         var historicalExercises =
             await _dbContext

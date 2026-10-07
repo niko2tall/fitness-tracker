@@ -134,8 +134,13 @@ public sealed class DevelopmentDataController :
                 await _dbContext.Exercises
                     .Where(
                         exercise =>
-                            exercise.CreatedByUserId ==
-                            DevelopmentUser.Id)
+                            exercise.IsCustom &&
+                            (
+                                exercise.CreatedByUserId ==
+                                    DevelopmentUser.Id ||
+                                exercise.CreatedByUserId ==
+                                    null
+                            ))
                     .ExecuteUpdateAsync(
                         setters =>
                             setters.SetProperty(

@@ -6,7 +6,7 @@ The project is being built as a portfolio application with a separate ASP.NET Co
 
 ## Current Status
 
-Exercise Management, the initial Workout Logging workflow, Workout History, and Phase 8 — Progress Tracking are complete for the current project scope. Phase 9 — Authentication now includes ASP.NET Core Identity, cookie-based authentication, claims-based ownership, authenticated-by-default API routing, development-data ownership transfer, React session restoration, login and registration screens, protected client routes, and user-facing logout.
+Exercise Management, the initial Workout Logging workflow, Workout History, and Phase 8 — Progress Tracking are complete for the current project scope. Phase 9 — Authentication now includes ASP.NET Core Identity, cookie-based authentication, claims-based ownership, authenticated-by-default API routing, development-data ownership transfer, React session restoration, login and registration screens, protected client routes, user-facing logout, per-user custom Exercise ownership, and stricter password composition requirements.
 
 ### Current Development Focus
 
@@ -641,6 +641,44 @@ Existing local data created before authentication can be transferred once throug
 
 
 
+
+## Custom Exercise Ownership
+
+Exercise visibility is scoped as:
+
+```text
+Built-in Exercise
+→ visible to every authenticated user
+
+Custom Exercise
+→ visible only to CreatedByUserId
+```
+
+Creating a custom Exercise sets `CreatedByUserId` to the authenticated user's `CurrentUserId`.
+
+For a custom Exercise owned by another user:
+
+```text
+GET    /api/exercises/{id} → 404
+PUT    /api/exercises/{id} → 404
+DELETE /api/exercises/{id} → 404
+```
+
+Returning `404` rather than exposing ownership details avoids disclosing whether another user's private custom Exercise exists.
+
+Exercise-list name uniqueness is evaluated against the current user's visible active library:
+
+- built-in names remain reserved
+- a user's own active custom names must be unique
+- different users may independently create custom Exercises with the same name
+
+Workout logging validates Exercise visibility before adding an Exercise to a Workout, so another user's custom Exercise ID cannot be attached directly through the API.
+
+Exercise Progress applies the same visibility rule before returning Exercise metadata/history.
+
+Legacy pre-authentication custom Exercises may have `CreatedByUserId = null`. In Development, re-running the authenticated ownership-transfer endpoint adopts those legacy unowned custom Exercises into the current owner account.
+
+
 ## Development Ownership Transfer
 
 Before authentication, local Workouts, Body Measurements, and custom Exercises were associated with the fixed development-user GUID:
@@ -667,6 +705,22 @@ The endpoint:
 
 The old development-user row is intentionally not deleted during this step.
 
+
+
+
+## Password Requirements
+
+New Identity passwords must satisfy all of the following:
+
+```text
+Minimum length: 8 characters
+Uppercase letter: required
+Lowercase letter: required
+Digit: required
+Special / non-alphanumeric character: required
+```
+
+The server-side ASP.NET Core Identity policy is authoritative. The React registration screen communicates the same requirements. Existing accounts are not invalidated by a later password-policy change; the stricter policy applies when Identity validates newly created or changed passwords.
 
 
 ## React Authentication Experience
@@ -2010,9 +2064,9 @@ These are intentionally deferred until after the MVP authentication/deployment p
 - [x] Add logout and current authenticated-user endpoint
 - [x] Configure Identity application cookie for API usage
 - [x] Replace development current-user registration with claims-based current-user resolution
-- [ ] Associate custom Exercises with authenticated users
+- [x] Associate custom Exercises with authenticated users
 - [x] Scope Workout, Body Measurement, and Progress ownership to authenticated identity
-- [ ] Complete custom Exercise visibility/edit ownership rules
+- [x] Complete custom Exercise visibility/edit/archive ownership rules
 
 ### Phase 10 — Mobile / PWA
 

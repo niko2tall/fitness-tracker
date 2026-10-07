@@ -109,10 +109,8 @@ function RegisterPage() {
             await register({
                 displayName:
                     displayName.trim(),
-
                 email:
                     email.trim(),
-
                 password,
             });
 
@@ -265,8 +263,8 @@ function RegisterPage() {
                         <p className="auth-field__hint">
                             At least 8 characters with
                             an uppercase letter,
-                            lowercase letter, and
-                            number.
+                            lowercase letter, number,
+                            and special character.
                         </p>
                     </div>
 
@@ -335,8 +333,8 @@ function getDestination(
 ): string {
     const authState =
         state as
-        | AuthLocationState
-        | null;
+            | AuthLocationState
+            | null;
 
     const from =
         authState?.from;

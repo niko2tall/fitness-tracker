@@ -1,4 +1,5 @@
 using FitnessTracker.Api.DTOs.Workouts;
+using FitnessTracker.Api.Services.Exercises;
 using FitnessTracker.Api.Services.Workouts;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,11 +10,17 @@ namespace FitnessTracker.Api.Controllers;
 public class WorkoutsController : ControllerBase
 {
     private readonly IWorkoutService _workoutService;
+    private readonly IExerciseService _exerciseService;
 
     public WorkoutsController(
-        IWorkoutService workoutService)
+        IWorkoutService workoutService,
+        IExerciseService exerciseService)
     {
-        _workoutService = workoutService;
+        _workoutService =
+            workoutService;
+
+        _exerciseService =
+            exerciseService;
     }
 
     [HttpGet]
@@ -80,7 +87,11 @@ public class WorkoutsController : ControllerBase
 
             return CreatedAtAction(
                 nameof(GetById),
-                new { id = workout.Id },
+                new
+                {
+                    id =
+                        workout.Id
+                },
                 workout);
         }
         catch (ArgumentException exception)
@@ -88,17 +99,20 @@ public class WorkoutsController : ControllerBase
             return Problem(
                 statusCode:
                     StatusCodes.Status400BadRequest,
-                title: "Invalid workout",
-                detail: exception.Message);
+                title:
+                    "Invalid workout",
+                detail:
+                    exception.Message);
         }
         catch (InvalidOperationException exception)
         {
             return Problem(
                 statusCode:
-                    StatusCodes
-                        .Status500InternalServerError,
-                title: "Workout creation failed",
-                detail: exception.Message);
+                    StatusCodes.Status500InternalServerError,
+                title:
+                    "Workout creation failed",
+                detail:
+                    exception.Message);
         }
     }
 
@@ -140,16 +154,20 @@ public class WorkoutsController : ControllerBase
             return Problem(
                 statusCode:
                     StatusCodes.Status400BadRequest,
-                title: "Invalid workout",
-                detail: exception.Message);
+                title:
+                    "Invalid workout",
+                detail:
+                    exception.Message);
         }
         catch (InvalidOperationException exception)
         {
             return Problem(
                 statusCode:
                     StatusCodes.Status409Conflict,
-                title: "Workout update conflict",
-                detail: exception.Message);
+                title:
+                    "Workout update conflict",
+                detail:
+                    exception.Message);
         }
     }
 
@@ -175,6 +193,26 @@ public class WorkoutsController : ControllerBase
     {
         try
         {
+            if (dto.ExerciseId.HasValue)
+            {
+                var accessibleExercise =
+                    await _exerciseService
+                        .GetByIdAsync(
+                            dto.ExerciseId.Value,
+                            cancellationToken);
+
+                if (accessibleExercise is null)
+                {
+                    return Problem(
+                        statusCode:
+                            StatusCodes.Status404NotFound,
+                        title:
+                            "Exercise not found",
+                        detail:
+                            "The exercise could not be found.");
+                }
+            }
+
             var workoutExercise =
                 await _workoutService
                     .AddExerciseAsync(
@@ -196,24 +234,30 @@ public class WorkoutsController : ControllerBase
             return Problem(
                 statusCode:
                     StatusCodes.Status400BadRequest,
-                title: "Invalid workout exercise",
-                detail: exception.Message);
+                title:
+                    "Invalid workout exercise",
+                detail:
+                    exception.Message);
         }
         catch (KeyNotFoundException exception)
         {
             return Problem(
                 statusCode:
                     StatusCodes.Status404NotFound,
-                title: "Exercise not found",
-                detail: exception.Message);
+                title:
+                    "Exercise not found",
+                detail:
+                    exception.Message);
         }
         catch (InvalidOperationException exception)
         {
             return Problem(
                 statusCode:
                     StatusCodes.Status409Conflict,
-                title: "Workout exercise conflict",
-                detail: exception.Message);
+                title:
+                    "Workout exercise conflict",
+                detail:
+                    exception.Message);
         }
     }
 
@@ -253,8 +297,10 @@ public class WorkoutsController : ControllerBase
             return Problem(
                 statusCode:
                     StatusCodes.Status409Conflict,
-                title: "Workout exercise conflict",
-                detail: exception.Message);
+                title:
+                    "Workout exercise conflict",
+                detail:
+                    exception.Message);
         }
     }
 
@@ -301,16 +347,20 @@ public class WorkoutsController : ControllerBase
             return Problem(
                 statusCode:
                     StatusCodes.Status400BadRequest,
-                title: "Invalid workout set",
-                detail: exception.Message);
+                title:
+                    "Invalid workout set",
+                detail:
+                    exception.Message);
         }
         catch (InvalidOperationException exception)
         {
             return Problem(
                 statusCode:
                     StatusCodes.Status409Conflict,
-                title: "Workout set conflict",
-                detail: exception.Message);
+                title:
+                    "Workout set conflict",
+                detail:
+                    exception.Message);
         }
     }
 
@@ -357,16 +407,20 @@ public class WorkoutsController : ControllerBase
             return Problem(
                 statusCode:
                     StatusCodes.Status400BadRequest,
-                title: "Invalid workout set",
-                detail: exception.Message);
+                title:
+                    "Invalid workout set",
+                detail:
+                    exception.Message);
         }
         catch (InvalidOperationException exception)
         {
             return Problem(
                 statusCode:
                     StatusCodes.Status409Conflict,
-                title: "Workout set conflict",
-                detail: exception.Message);
+                title:
+                    "Workout set conflict",
+                detail:
+                    exception.Message);
         }
     }
 
@@ -407,8 +461,10 @@ public class WorkoutsController : ControllerBase
             return Problem(
                 statusCode:
                     StatusCodes.Status409Conflict,
-                title: "Workout set conflict",
-                detail: exception.Message);
+                title:
+                    "Workout set conflict",
+                detail:
+                    exception.Message);
         }
     }
 
@@ -445,8 +501,10 @@ public class WorkoutsController : ControllerBase
             return Problem(
                 statusCode:
                     StatusCodes.Status409Conflict,
-                title: "Workout completion conflict",
-                detail: exception.Message);
+                title:
+                    "Workout completion conflict",
+                detail:
+                    exception.Message);
         }
     }
 }

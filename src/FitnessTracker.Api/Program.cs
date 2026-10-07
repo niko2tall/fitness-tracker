@@ -66,7 +66,7 @@ builder.Services
                 true;
 
             options.Password.RequireNonAlphanumeric =
-                false;
+                true;
 
             options.SignIn.RequireConfirmedEmail =
                 false;
