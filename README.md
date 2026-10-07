@@ -6,7 +6,7 @@ The project is being built as a portfolio application with a separate ASP.NET Co
 
 ## Current Status
 
-Exercise Management, the initial Workout Logging workflow, Workout History, and Phase 8 — Progress Tracking are complete for the current project scope. Phase 9 — Authentication now includes ASP.NET Core Identity, cookie-based authentication, claims-based ownership, authenticated-by-default API routing, development-data ownership transfer, React session restoration, login and registration screens, protected client routes, user-facing logout, per-user custom Exercise ownership, and stricter password composition requirements.
+Exercise Management, the initial Workout Logging workflow, Workout History, and Phase 8 — Progress Tracking are complete for the current project scope. Phase 9 — Authentication now includes ASP.NET Core Identity, cookie-based authentication, claims-based ownership, authenticated-by-default API routing, React session restoration, login and registration screens, protected client routes, user-facing logout, per-user custom Exercise ownership, stricter password composition requirements, antiforgery protection for state-changing requests, stale-session handling, account lockout, and production HTTPS hardening.
 
 ### Current Development Focus
 
@@ -679,34 +679,48 @@ Exercise Progress applies the same visibility rule before returning Exercise met
 Legacy pre-authentication custom Exercises may have `CreatedByUserId = null`. In Development, re-running the authenticated ownership-transfer endpoint adopts those legacy unowned custom Exercises into the current owner account.
 
 
-## Development Ownership Transfer
+## Development Ownership Migration
 
-Before authentication, local Workouts, Body Measurements, and custom Exercises were associated with the fixed development-user GUID:
+The temporary Development-only ownership-transfer endpoint used while moving from the fixed development user to Identity-based ownership has now been removed.
 
-```text
-20000000-0000-0000-0000-000000000001
-```
+Existing Workout, Body Measurement, and custom Exercise ownership remains attached to the authenticated Identity account established during the migration. No production endpoint remains for reassigning those records.
 
-After claims-based authentication is enabled, a real Identity account can adopt that existing local data through:
+## Authentication Security Hardening
+
+Cookie-authenticated state-changing API requests are protected with ASP.NET Core antiforgery validation.
+
+The API exposes:
 
 ```http
-POST /api/development/adopt-development-data
+GET /api/auth/csrf
 ```
 
-The endpoint:
+This endpoint issues the antiforgery cookie and returns the corresponding request token. The React API client automatically obtains and caches that request token before unsafe methods:
 
-- is available only in the Development environment
-- requires an authenticated Identity account
-- runs the ownership updates inside a database transaction
-- transfers Workout `UserId`
-- transfers Body Measurement `UserId`
-- transfers custom Exercise `CreatedByUserId`
-- is safe to call again; once all legacy records are moved it simply reports zero additional transfers
+```text
+POST
+PUT
+PATCH
+DELETE
+```
 
-The old development-user row is intentionally not deleted during this step.
+The token is sent through:
 
+```http
+X-CSRF-TOKEN
+```
 
+The authentication cookie and antiforgery cookie remain Secure. The authentication cookie remains HTTP-only.
 
+After login, registration, logout, or an unauthorized response, the cached request token is discarded so the next state-changing request obtains a token for the correct authentication state.
+
+React also listens for unauthorized API responses. If an authenticated session expires or otherwise becomes invalid while the application is open, the frontend clears its in-memory user state and the protected-route layer returns the user to the login screen.
+
+Identity login failures continue using a generic credential error so the login endpoint does not disclose whether a supplied email exists. Account lockout remains enabled after five failed password attempts for five minutes.
+
+Production requests use HSTS in addition to HTTPS redirection.
+
+The temporary development-data adoption controller used during the authentication migration has been removed after ownership migration was completed.
 
 ## Password Requirements
 

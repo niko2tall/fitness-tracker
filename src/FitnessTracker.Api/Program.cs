@@ -8,6 +8,7 @@ using FitnessTracker.Api.Services.Users;
 using FitnessTracker.Api.Services.Workouts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -18,7 +19,11 @@ const string FrontendCorsPolicy =
     "FrontendCorsPolicy";
 
 builder.Services
-    .AddControllers()
+    .AddControllersWithViews(options =>
+    {
+        options.Filters.Add(
+            new AutoValidateAntiforgeryTokenAttribute());
+    })
     .AddJsonOptions(options =>
     {
         options
@@ -99,6 +104,9 @@ builder.Services.ConfigureApplicationCookie(
         options.Cookie.SameSite =
             SameSiteMode.None;
 
+        options.Cookie.Path =
+            "/";
+
         options.ExpireTimeSpan =
             TimeSpan.FromDays(7);
 
@@ -122,6 +130,28 @@ builder.Services.ConfigureApplicationCookie(
 
                 return Task.CompletedTask;
             };
+    });
+
+builder.Services.AddAntiforgery(
+    options =>
+    {
+        options.HeaderName =
+            "X-CSRF-TOKEN";
+
+        options.Cookie.Name =
+            "FitnessTracker.Antiforgery";
+
+        options.Cookie.HttpOnly =
+            true;
+
+        options.Cookie.SecurePolicy =
+            CookieSecurePolicy.Always;
+
+        options.Cookie.SameSite =
+            SameSiteMode.None;
+
+        options.Cookie.Path =
+            "/";
     });
 
 builder.Services.AddAuthorization(
@@ -192,6 +222,10 @@ if (
 
     app.MapScalarApiReference()
         .AllowAnonymous();
+}
+else
+{
+    app.UseHsts();
 }
 
 app.UseHttpsRedirection();

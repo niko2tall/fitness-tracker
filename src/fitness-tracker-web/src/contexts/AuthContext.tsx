@@ -13,6 +13,7 @@ import type {
 
 import {
     ApiError,
+    AUTH_UNAUTHORIZED_EVENT,
 } from '../services/apiClient';
 
 import {
@@ -36,7 +37,9 @@ export type AuthStatus =
 
 interface AuthContextValue {
     user: AuthUser | null;
+
     status: AuthStatus;
+
     error: string | null;
 
     login: (
@@ -49,7 +52,8 @@ interface AuthContextValue {
 
     logout: () => Promise<void>;
 
-    refreshSession: () => Promise<void>;
+    refreshSession:
+    () => Promise<void>;
 }
 
 interface AuthProviderProps {
@@ -57,7 +61,9 @@ interface AuthProviderProps {
 }
 
 const AuthContext =
-    createContext<AuthContextValue | null>(
+    createContext<
+        AuthContextValue | null
+    >(
         null
     );
 
@@ -114,7 +120,9 @@ export function AuthProvider({
                     setStatus(
                         'authenticated'
                     );
-                } catch (caughtError) {
+                } catch (
+                caughtError
+                ) {
                     if (
                         isAbortError(
                             caughtError
@@ -177,10 +185,49 @@ export function AuthProvider({
         ]
     );
 
+    /*
+     * apiClient emits this event whenever any API
+     * request returns 401.
+     *
+     * This covers sessions that expire while the
+     * application is already open.
+     */
+    useEffect(
+        () => {
+            function handleUnauthorized() {
+                setUser(
+                    null
+                );
+
+                setError(
+                    null
+                );
+
+                setStatus(
+                    'anonymous'
+                );
+            }
+
+            window.addEventListener(
+                AUTH_UNAUTHORIZED_EVENT,
+                handleUnauthorized
+            );
+
+            return () => {
+                window.removeEventListener(
+                    AUTH_UNAUTHORIZED_EVENT,
+                    handleUnauthorized
+                );
+            };
+        },
+        []
+    );
+
     const login =
         useCallback(
             async (
-                request: LoginRequest
+                request:
+                    LoginRequest
             ) => {
                 const authenticatedUser =
                     await loginRequest(
@@ -237,7 +284,9 @@ export function AuthProvider({
             async () => {
                 try {
                     await logoutRequest();
-                } catch (caughtError) {
+                } catch (
+                caughtError
+                ) {
                     if (
                         !(
                             caughtError instanceof
@@ -276,7 +325,9 @@ export function AuthProvider({
         );
 
     const value =
-        useMemo<AuthContextValue>(
+        useMemo<
+            AuthContextValue
+        >(
             () => ({
                 user,
                 status,
@@ -299,9 +350,11 @@ export function AuthProvider({
 
     return (
         <AuthContext.Provider
-            value={value}
+            value= {
+            value
+        }
         >
-            {children}
+        { children }
         </AuthContext.Provider>
     );
 }
@@ -326,7 +379,8 @@ function isAbortError(
     error: unknown
 ): boolean {
     return (
-        error instanceof DOMException &&
+        error instanceof
+        DOMException &&
         error.name ===
         'AbortError'
     );
@@ -337,9 +391,12 @@ function getErrorMessage(
     fallback: string
 ): string {
     if (
-        error instanceof Error &&
-        error.message.trim()
-            .length > 0
+        error instanceof
+        Error &&
+        error.message
+            .trim()
+            .length >
+        0
     ) {
         return error.message;
     }
