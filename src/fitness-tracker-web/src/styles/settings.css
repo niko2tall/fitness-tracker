@@ -1,0 +1,211 @@
+.settings-page {
+    min-height: 100%;
+    padding: 2rem 1rem 4rem;
+}
+
+.settings-page__inner {
+    width: min(100%, 900px);
+    margin: 0 auto;
+}
+
+.settings-page__header {
+    margin-bottom: 1.5rem;
+}
+
+    .settings-page__header h1 {
+        margin: 0;
+        font-size: clamp(2rem, 5vw, 3rem);
+    }
+
+    .settings-page__header p:last-child {
+        max-width: 650px;
+        margin: 0.65rem 0 0;
+        line-height: 1.6;
+        opacity: 0.72;
+    }
+
+.settings-eyebrow {
+    margin: 0 0 0.4rem;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    opacity: 0.62;
+}
+
+.settings-form {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.settings-card {
+    padding: clamp(1.25rem, 4vw, 2rem);
+    border: 1px solid rgba(127, 127, 127, 0.25);
+    border-radius: 1rem;
+    background: rgba(127, 127, 127, 0.04);
+}
+
+.settings-card__header {
+    margin-bottom: 1.35rem;
+}
+
+    .settings-card__header h2 {
+        margin: 0;
+        font-size: 1.3rem;
+    }
+
+    .settings-card__header p {
+        margin: 0.4rem 0 0;
+        line-height: 1.5;
+        opacity: 0.68;
+    }
+
+.settings-field {
+    display: grid;
+    gap: 0.4rem;
+}
+
+    .settings-field + .settings-field {
+        margin-top: 1rem;
+    }
+
+    .settings-field label {
+        font-size: 0.86rem;
+        font-weight: 750;
+    }
+
+    .settings-field input {
+        width: 100%;
+        min-height: 44px;
+        box-sizing: border-box;
+        padding: 0.7rem 0.8rem;
+        border: 1px solid rgba(127, 127, 127, 0.35);
+        border-radius: 0.55rem;
+        color: inherit;
+        background: transparent;
+        font: inherit;
+    }
+
+        .settings-field input:focus {
+            outline: 2px solid currentColor;
+            outline-offset: 2px;
+        }
+
+        .settings-field input:disabled {
+            cursor: not-allowed;
+            opacity: 0.58;
+        }
+
+    .settings-field small {
+        font-size: 0.76rem;
+        line-height: 1.45;
+        opacity: 0.58;
+    }
+
+.settings-choice-group {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+    .settings-choice-group + .settings-choice-group {
+        margin-top: 1.5rem;
+    }
+
+    .settings-choice-group legend {
+        margin-bottom: 0.7rem;
+        font-size: 0.88rem;
+        font-weight: 800;
+    }
+
+.settings-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.9rem;
+    border: 1px solid rgba(127, 127, 127, 0.25);
+    border-radius: 0.7rem;
+    cursor: pointer;
+}
+
+    .settings-choice:hover {
+        background: rgba(127, 127, 127, 0.07);
+    }
+
+    .settings-choice input {
+        width: 1rem;
+        height: 1rem;
+        margin-top: 0.15rem;
+    }
+
+    .settings-choice span {
+        display: grid;
+        gap: 0.18rem;
+    }
+
+    .settings-choice strong {
+        font-size: 0.9rem;
+    }
+
+    .settings-choice small {
+        font-size: 0.78rem;
+        line-height: 1.4;
+        opacity: 0.62;
+    }
+
+.settings-message {
+    padding: 0.85rem 1rem;
+    border: 1px solid currentColor;
+    border-radius: 0.65rem;
+    line-height: 1.45;
+}
+
+.settings-message--error {
+    border-style: dashed;
+}
+
+.settings-message--success {
+    opacity: 0.88;
+}
+
+.settings-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.settings-save-button {
+    min-height: 44px;
+    padding: 0.7rem 1.2rem;
+    border: 1px solid currentColor;
+    border-radius: 0.55rem;
+    color: inherit;
+    background: rgba(127, 127, 127, 0.12);
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+    .settings-save-button:hover:not(:disabled) {
+        background: rgba(127, 127, 127, 0.2);
+    }
+
+    .settings-save-button:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+    }
+
+@media (max-width: 600px) {
+    .settings-page {
+        padding-top: 1.25rem;
+    }
+
+    .settings-actions {
+        display: block;
+    }
+
+    .settings-save-button {
+        width: 100%;
+    }
+}

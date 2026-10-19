@@ -8,3 +8,4 @@ export * from './workoutFrequencyApi';
 export * from './strengthVolumeApi';
 export * from './cardioSummaryApi';
 export * from './authApi';
+export * from './profileApi';

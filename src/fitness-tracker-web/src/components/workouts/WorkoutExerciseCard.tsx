@@ -2,31 +2,54 @@ import {
     Link,
 } from 'react-router-dom';
 
+import {
+    useAuth,
+} from '../../contexts/AuthContext';
+
+import type {
+    DistanceUnit,
+    WeightUnit,
+} from '../../types/auth';
+
 import type {
     WorkoutExercise,
     WorkoutSet,
 } from '../../types/workout';
 
+import {
+    formatDistance,
+    formatWeight,
+} from '../../utils/units';
+
 interface WorkoutExerciseCardProps {
-    exercise: WorkoutExercise;
-    isActive: boolean;
+    exercise:
+    WorkoutExercise;
+
+    isActive:
+    boolean;
 
     onAddSet: (
-        exercise: WorkoutExercise
+        exercise:
+            WorkoutExercise
     ) => void;
 
     onEditSet: (
-        exercise: WorkoutExercise,
-        set: WorkoutSet
+        exercise:
+            WorkoutExercise,
+        set:
+            WorkoutSet
     ) => void;
 
     onRemoveSet: (
-        exercise: WorkoutExercise,
-        set: WorkoutSet
+        exercise:
+            WorkoutExercise,
+        set:
+            WorkoutSet
     ) => void;
 
     onRemove: (
-        exercise: WorkoutExercise
+        exercise:
+            WorkoutExercise
     ) => void;
 }
 
@@ -38,243 +61,304 @@ function WorkoutExerciseCard({
     onRemoveSet,
     onRemove,
 }: WorkoutExerciseCardProps) {
+    const {
+        user,
+    } =
+        useAuth();
+
+    const weightUnit =
+        user?.preferredWeightUnit ??
+        'Kilograms';
+
+    const distanceUnit =
+        user?.preferredDistanceUnit ??
+        'Kilometers';
+
     return (
-        <article className="workout-session-exercise">
-            <header className="workout-session-exercise__header">
-                <div>
-                    <span>
-                        Exercise {exercise.orderIndex}
-                    </span>
+        <article className= "workout-session-exercise" >
+        <header className="workout-session-exercise__header" >
+            <div>
+            <span>
+            Exercise{ ' ' }
+    { exercise.orderIndex }
+    </span>
 
-                    <h3>
-                        {exercise.exerciseName}
-                    </h3>
-                </div>
+        <h3>
+    { exercise.exerciseName }
+    </h3>
+        </div>
 
-                <div className="workout-exercise-actions">
-                    <span className="workout-type-badge">
-                        {formatTrackingType(
-                            exercise.trackingType
-                        )}
-                    </span>
+        < div className = "workout-exercise-actions" >
+            <span className="workout-type-badge" >
+            {
+                formatTrackingType(
+                    exercise.trackingType
+                        )
+            }
+                </span>
 
-                    <Link
-                        to={`/progress/exercises/${exercise.exerciseId}`}
-                        className="workout-text-link"
-                    >
-                        History
-                    </Link>
+                < Link
+    to = {`/progress/exercises/${exercise.exerciseId}`
+}
+className = "workout-text-link"
+    >
+    History
+    </Link>
 
-                    {isActive && (
-                        <button
+{
+    isActive && (
+        <button
                             type="button"
-                            className="workout-exercise-remove-button"
-                            onClick={() =>
-                                onRemove(exercise)
-                            }
+    className = "workout-exercise-remove-button"
+    onClick = {() =>
+    onRemove(
+        exercise
+    )
+}
                         >
-                            Remove
-                        </button>
+    Remove
+    </button>
                     )}
-                </div>
-            </header>
+</div>
+    </header>
 
-            {exercise.notes && (
-                <p className="workout-session-exercise__notes">
-                    {exercise.notes}
-                </p>
-            )}
+{
+    exercise.notes && (
+        <p className="workout-session-exercise__notes" >
+        { exercise.notes }
+            </p>
+            )
+}
 
-            <div className="workout-exercise-set-header">
-                <div>
-                    <h4>
-                        Sets
-                    </h4>
+<div className="workout-exercise-set-header" >
+    <div>
+    <h4>
+    Sets
+    </h4>
 
-                    <span>
-                        {exercise.sets.length === 1
-                            ? '1 recorded'
-                            : `${exercise.sets.length} recorded`}
-                    </span>
-                </div>
+    <span>
+{
+    exercise.sets.length ===
+    1
+    ? '1 recorded'
+    : `${exercise.sets.length} recorded`
+}
+</span>
+    </div>
 
-                {isActive && (
-                    <button
+{
+    isActive && (
+        <button
                         type="button"
-                        className="workout-button workout-button--secondary workout-add-set-button"
-                        onClick={() =>
-                            onAddSet(exercise)
-                        }
+    className = "workout-button workout-button--secondary workout-add-set-button"
+    onClick = {() =>
+    onAddSet(
+        exercise
+    )
+}
                     >
-                        Add Set
-                    </button>
+    Add Set
+        </button>
                 )}
-            </div>
+</div>
 
-            {exercise.sets.length === 0 ? (
-                <p className="workout-session-exercise__empty">
-                    No sets recorded.
+{
+    exercise.sets.length ===
+    0 ? (
+        <p className= "workout-session-exercise__empty" >
+No sets recorded.
                 </p>
             ) : (
-                <div className="workout-session-set-list">
-                    {exercise.sets.map(
-                        (set) => (
-                            <div
-                                key={set.id}
-                                className="workout-session-set"
-                            >
-                                <div className="workout-session-set__heading">
-                                    <strong>
-                                        Set {set.setNumber}
-                                    </strong>
+        <div className= "workout-session-set-list" >
+        {
+            exercise.sets.map(
+                (
+                    set
+                ) => (
+                    <div
+                                key= {
+                        set.id
+                    }
+                                className = "workout-session-set"
+                >
+                <div className="workout-session-set__heading" >
+            <strong>
+            Set{ ' '}
+                                        {
+                    set.setNumber
+                }
+                </strong>
 
-                                    <span className="workout-set-type-badge">
-                                        {set.setType}
-                                    </span>
-                                </div>
+                < span className = "workout-set-type-badge" >
+                {
+                    set.setType
+                }
+                </span>
+                </div>
 
-                                <div className="workout-session-set__performance">
-                                    {formatSetSummary(
-                                        exercise.trackingType,
-                                        set
-                                    )}
-                                </div>
+                < div className = "workout-session-set__performance" >
+                {
+                    formatSetSummary(
+                        exercise.trackingType,
+                    set,
+                    weightUnit,
+                    distanceUnit
+                                    )
+        }
+        </div>
 
-                                <div className="workout-session-set__right">
-                                    <div className="workout-session-set__meta">
-                                        {set.rpe !== null && (
-                                            <span>
-                                                RPE {set.rpe}
-                                            </span>
-                                        )}
+        < div className = "workout-session-set__right" >
+            <div className="workout-session-set__meta" >
+            {
+                set.rpe !==
+                    null && (
+                        <span>
+                        RPE{ ' ' }
+    {
+        set.rpe
+    }
+    </span>
+                                        )
+}
 
-                                        {set.isCompleted && (
-                                            <span>
-                                                Completed
-                                            </span>
-                                        )}
-                                    </div>
+{
+    set.isCompleted && (
+        <span>
+        Completed
+        </span>
+    )
+}
+</div>
 
-                                    {isActive && (
-                                        <div className="workout-session-set__actions">
-                                            <button
+{
+    isActive && (
+        <div className="workout-session-set__actions" >
+            <button
                                                 type="button"
-                                                className="workout-set-action-button"
-                                                onClick={() =>
-                                                    onEditSet(
-                                                        exercise,
-                                                        set
-                                                    )
+    className = "workout-set-action-button"
+    onClick = {() =>
+    onEditSet(
+        exercise,
+        set
+    )
+}
+                                            >
+    Edit
+    </button>
+
+    < button
+type = "button"
+className = "workout-set-action-button workout-set-action-button--danger"
+onClick = {() =>
+onRemoveSet(
+    exercise,
+    set
+)
                                                 }
                                             >
-                                                Edit
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                className="workout-set-action-button workout-set-action-button--danger"
-                                                onClick={() =>
-                                                    onRemoveSet(
-                                                        exercise,
-                                                        set
-                                                    )
-                                                }
-                                            >
-                                                Remove
-                                            </button>
-                                        </div>
+    Remove
+    </button>
+    </div>
                                     )}
-                                </div>
+</div>
 
-                                {set.notes && (
-                                    <p className="workout-session-set__notes">
-                                        {set.notes}
-                                    </p>
-                                )}
-                            </div>
+{
+    set.notes && (
+        <p className="workout-session-set__notes" >
+        {
+            set.notes
+        }
+            </p>
+                                )
+}
+</div>
                         )
                     )}
-                </div>
+</div>
             )}
-        </article>
+</article>
     );
 }
 
 function formatSetSummary(
     trackingType:
         WorkoutExercise['trackingType'],
-    set: WorkoutSet
+    set:
+        WorkoutSet,
+    weightUnit:
+        WeightUnit,
+    distanceUnit:
+        DistanceUnit
 ): string {
-    switch (trackingType) {
-        case 'WeightAndReps':
-            return (
-                `${formatNumber(
-                    set.weightKg
-                )} kg × ` +
-                `${set.reps ?? 0}`
-            );
+    switch (
+    trackingType
+    ) {
+        case 'WeightAndReps': {
+            const weightText =
+                set.weightKg ===
+                    null
+                    ? `0 ${weightUnit ===
+                        'Pounds'
+                        ? 'lb'
+                        : 'kg'
+                    }`
+                    : formatWeight(
+                        set.weightKg,
+                        weightUnit,
+                        2
+                    );
+
+            return `${weightText} × ${set.reps ??
+                0
+                }`;
+        }
 
         case 'RepsOnly':
-            return `${set.reps ?? 0} reps`;
+            return `${set.reps ??
+                0
+                } reps`;
 
         case 'Duration':
             return formatDuration(
                 set.durationSeconds
             );
 
-        case 'DistanceAndDuration':
-            return (
-                `${formatDistance(
-                    set.distanceMeters
-                )} · ` +
-                formatDuration(
-                    set.durationSeconds
-                )
-            );
+        case 'DistanceAndDuration': {
+            const distanceText =
+                set.distanceMeters ===
+                    null
+                    ? 'No distance'
+                    : formatDistance(
+                        set.distanceMeters,
+                        distanceUnit,
+                        2
+                    );
+
+            return `${distanceText} · ${formatDuration(
+                set.durationSeconds
+            )}`;
+        }
 
         default:
             return 'Recorded set';
     }
 }
 
-function formatDistance(
-    distanceMeters: number | null
-): string {
-    if (
-        distanceMeters === null
-    ) {
-        return 'No distance';
-    }
-
-    if (
-        distanceMeters >= 1000
-    ) {
-        return (
-            `${formatNumber(
-                distanceMeters / 1000
-            )} km`
-        );
-    }
-
-    return (
-        `${formatNumber(
-            distanceMeters
-        )} m`
-    );
-}
-
 function formatDuration(
-    durationSeconds: number | null
+    durationSeconds:
+        number | null
 ): string {
     if (
-        durationSeconds === null
+        durationSeconds ===
+        null
     ) {
         return 'No duration';
     }
 
     const hours =
         Math.floor(
-            durationSeconds / 3600
+            durationSeconds /
+            3600
         );
 
     const minutes =
@@ -282,63 +366,70 @@ function formatDuration(
             (
                 durationSeconds %
                 3600
-            ) / 60
+            ) /
+            60
         );
 
     const seconds =
-        durationSeconds % 60;
+        durationSeconds %
+        60;
 
-    if (hours > 0) {
+    if (
+        hours >
+        0
+    ) {
         return [
             `${hours}h`,
-
-            minutes > 0
+            minutes >
+                0
                 ? `${minutes}m`
                 : null,
-
-            seconds > 0
+            seconds >
+                0
                 ? `${seconds}s`
                 : null,
         ]
-            .filter(Boolean)
+            .filter(
+                (
+                    value
+                ): value is string =>
+                    value !==
+                    null
+            )
             .join(' ');
     }
 
-    if (minutes > 0) {
+    if (
+        minutes >
+        0
+    ) {
         return [
             `${minutes}m`,
-
-            seconds > 0
+            seconds >
+                0
                 ? `${seconds}s`
                 : null,
         ]
-            .filter(Boolean)
+            .filter(
+                (
+                    value
+                ): value is string =>
+                    value !==
+                    null
+            )
             .join(' ');
     }
 
     return `${seconds}s`;
 }
 
-function formatNumber(
-    value: number | null
-): string {
-    if (value === null) {
-        return '0';
-    }
-
-    return new Intl.NumberFormat(
-        undefined,
-        {
-            maximumFractionDigits: 2,
-        }
-    ).format(value);
-}
-
 function formatTrackingType(
     trackingType:
         WorkoutExercise['trackingType']
 ): string {
-    switch (trackingType) {
+    switch (
+    trackingType
+    ) {
         case 'WeightAndReps':
             return 'Weight + Reps';
 

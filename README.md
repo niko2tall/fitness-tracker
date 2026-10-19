@@ -6,27 +6,24 @@ The project is being built as a portfolio application with a separate ASP.NET Co
 
 ## Current Status
 
-Exercise Management, the initial Workout Logging workflow, Workout History, and Phase 8 — Progress Tracking are complete for the current project scope. Phase 9 — Authentication now includes ASP.NET Core Identity, cookie-based authentication, claims-based ownership, authenticated-by-default API routing, React session restoration, login and registration screens, protected client routes, user-facing logout, per-user custom Exercise ownership, stricter password composition requirements, antiforgery protection for state-changing requests, stale-session handling, account lockout, and production HTTPS hardening.
+Exercise Management, the initial Workout Logging workflow, Workout History, and Phase 8 — Progress Tracking are complete for the current project scope. Phase 9 — Authentication is complete for the current scope. The application now also includes an authenticated Profile/Settings API and React Settings page for display name, preferred weight unit, and preferred distance unit. Active Workout set entry and current Workout set display respect those preferences while the API/database continue storing canonical kilograms and meters.
 
 ### Current Development Focus
 
-Phase 8 — Progress Tracking is complete for the current project scope.
+Authentication and claims-based ownership are complete for the current project scope. The current development focus is **Profile, Preferences, and Unit-Aware Training**:
 
-The current development phase is **Authentication**:
+- Authenticated Profile/Settings API
+- Editable display name
+- Preferred weight unit: Kilograms or Pounds
+- Preferred distance unit: Kilometers or Miles
+- Shared unit-conversion helpers in the React client
+- Unit-aware Add Set and Edit Set dialogs
+- Unit-aware current Workout set summaries
+- Canonical database storage remains kilograms and meters
+- Profile saves refresh the authenticated React session so preferences update immediately
+- Next: propagate the same preferences through Workout History, Exercise Progress, Strength Volume, cardio analytics, and Body Measurements
 
-- ASP.NET Core Identity persistence foundation
-- Preserve the existing `Users` table while adding Identity columns and support tables
-- Cookie-based registration/login/logout/current-user API
-- API-friendly 401/403 cookie behavior
-- Credential-enabled CORS for the React development origin
-- Resolve application ownership from the authenticated Identity user's `NameIdentifier` claim
-- Require authentication by default for API controller routes while keeping registration, login, health, OpenAPI, and Scalar explicitly anonymous where appropriate
-- Provide a Development-only authenticated ownership-transfer endpoint for adopting data created under the original fixed development user
-- Associate custom Exercises with authenticated users
-- Scope all user-owned resources to the authenticated identity
-- Verify ownership across Workouts, Body Measurements, Exercise Progress, strength volume, cardio aggregates, and history
-
-Additional Progress metrics remain deferred until after the MVP authentication/deployment path.
+Additional Progress metrics remain deferred until after the MVP preference/deployment path.
 
 ---
 
@@ -684,6 +681,63 @@ Legacy pre-authentication custom Exercises may have `CreatedByUserId = null`. In
 The temporary Development-only ownership-transfer endpoint used while moving from the fixed development user to Identity-based ownership has now been removed.
 
 Existing Workout, Body Measurement, and custom Exercise ownership remains attached to the authenticated Identity account established during the migration. No production endpoint remains for reassigning those records.
+
+
+## Profile and Unit Preferences
+
+Authenticated users can manage:
+
+```text
+DisplayName
+PreferredWeightUnit
+PreferredDistanceUnit
+```
+
+through:
+
+```http
+GET /api/profile
+PUT /api/profile
+```
+
+The email address is displayed in Settings but is not editable in this profile step because changing an Identity email has separate account-security implications.
+
+Supported preferences:
+
+```text
+Weight:
+- Kilograms
+- Pounds
+
+Distance:
+- Kilometers
+- Miles
+```
+
+The database remains canonical:
+
+```text
+WorkoutSet.WeightKg
+BodyMeasurement.WeightKg
+DistanceMeters
+```
+
+The frontend converts at the UI boundary. For example, a user entering `225 lb` sends approximately `102.058283 kg` to the Workout API, and a stored `100 kg` set is shown as approximately `220.46 lb` when Pounds is selected.
+
+Reusable conversions live in:
+
+```text
+src/fitness-tracker-web/src/utils/units.ts
+```
+
+The active Workout experience now applies preferences to:
+
+- Add Set weight entry
+- Edit Set weight entry
+- Add/Edit cardio distance entry
+- Current Workout set summaries
+
+The next unit-propagation step can apply the same utilities to completed Workout history, Exercise Progress, Strength Volume, cardio analytics, and Body Measurements.
 
 ## Authentication Security Hardening
 
@@ -2081,6 +2135,25 @@ These are intentionally deferred until after the MVP authentication/deployment p
 - [x] Associate custom Exercises with authenticated users
 - [x] Scope Workout, Body Measurement, and Progress ownership to authenticated identity
 - [x] Complete custom Exercise visibility/edit/archive ownership rules
+- [x] Add antiforgery protection for cookie-authenticated state changes
+- [x] Add stale-session handling in React
+- [x] Verify generic login failures and account lockout behavior
+- [x] Remove temporary development ownership-transfer API
+- [x] Add production HSTS
+
+### Profile & Preferences
+
+- [x] Add authenticated Profile/Settings API
+- [x] Add React Settings page
+- [x] Add editable display name
+- [x] Add preferred weight unit
+- [x] Add preferred distance unit
+- [x] Add reusable weight/distance conversion helpers
+- [x] Make active Workout set entry unit-aware
+- [x] Make active Workout set display unit-aware
+- [ ] Propagate preferences across Workout History and Exercise Progress
+- [ ] Propagate preferences across Strength Volume and cardio analytics
+- [ ] Propagate preferences across Body Measurements
 
 ### Phase 10 — Mobile / PWA
 

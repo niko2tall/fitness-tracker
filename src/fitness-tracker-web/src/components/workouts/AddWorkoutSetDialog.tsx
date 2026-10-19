@@ -1,15 +1,24 @@
-import {
+﻿import {
     type FormEvent,
     useEffect,
     useRef,
     useState,
 } from 'react';
 
+import { useAuth } from '../../contexts/AuthContext';
+
 import type {
     CreateWorkoutSetRequest,
     SetType,
     WorkoutExercise,
 } from '../../types/workout';
+
+import {
+    distanceToMeters,
+    getDistanceUnitLabel,
+    getWeightUnitLabel,
+    weightToKilograms,
+} from '../../utils/units';
 
 interface AddWorkoutSetDialogProps {
     isOpen: boolean;
@@ -30,53 +39,79 @@ function AddWorkoutSetDialog({
     onClose,
     onSubmit,
 }: AddWorkoutSetDialogProps) {
+    const { user } =
+        useAuth();
+
     const dialogRef =
-        useRef<HTMLDialogElement>(null);
+        useRef<HTMLDialogElement>(
+            null
+        );
+
+    const weightUnit =
+        user?.preferredWeightUnit ??
+        'Kilograms';
+
+    const distanceUnit =
+        user?.preferredDistanceUnit ??
+        'Kilometers';
 
     const [
         setType,
         setSetType,
-    ] = useState<SetType>('Working');
+    ] =
+        useState<SetType>(
+            'Working'
+        );
 
     const [
         reps,
         setReps,
-    ] = useState('');
+    ] =
+        useState('');
 
     const [
-        weightKg,
-        setWeightKg,
-    ] = useState('');
+        weight,
+        setWeight,
+    ] =
+        useState('');
 
     const [
         durationMinutes,
         setDurationMinutes,
-    ] = useState('');
+    ] =
+        useState('');
 
     const [
         durationSeconds,
         setDurationSeconds,
-    ] = useState('');
+    ] =
+        useState('');
 
     const [
-        distanceKm,
-        setDistanceKm,
-    ] = useState('');
+        distance,
+        setDistance,
+    ] =
+        useState('');
 
     const [
         rpe,
         setRpe,
-    ] = useState('');
+    ] =
+        useState('');
 
     const [
         notes,
         setNotes,
-    ] = useState('');
+    ] =
+        useState('');
 
     const [
         validationError,
         setValidationError,
-    ] = useState<string | null>(null);
+    ] =
+        useState<string | null>(
+            null
+        );
 
     useEffect(() => {
         if (!isOpen) {
@@ -85,14 +120,17 @@ function AddWorkoutSetDialog({
 
         setSetType('Working');
         setReps('');
-        setWeightKg('');
+        setWeight('');
         setDurationMinutes('');
         setDurationSeconds('');
-        setDistanceKm('');
+        setDistance('');
         setRpe('');
         setNotes('');
         setValidationError(null);
-    }, [isOpen, exercise]);
+    }, [
+        isOpen,
+        exercise,
+    ]);
 
     useEffect(() => {
         const dialog =
@@ -106,7 +144,10 @@ function AddWorkoutSetDialog({
         ) {
             dialog.showModal();
         }
-    }, [isOpen, exercise]);
+    }, [
+        isOpen,
+        exercise,
+    ]);
 
     if (
         !isOpen ||
@@ -116,14 +157,18 @@ function AddWorkoutSetDialog({
     }
 
     const isCardio =
-        exercise.exerciseType === 'Cardio';
+        exercise.exerciseType ===
+        'Cardio';
 
     async function handleSubmit(
         event: FormEvent<HTMLFormElement>
     ) {
         event.preventDefault();
 
-        if (!exercise) {
+        const currentExercise =
+            exercise;
+
+        if (!currentExercise) {
             setValidationError(
                 'An exercise is required before adding a set.'
             );
@@ -137,8 +182,10 @@ function AddWorkoutSetDialog({
             parseOptionalNumber(rpe);
 
         if (
-            rpe.trim().length > 0 &&
-            parsedRpe === null
+            rpe.trim().length >
+            0 &&
+            parsedRpe ===
+            null
         ) {
             setValidationError(
                 'RPE must be a valid number.'
@@ -148,10 +195,13 @@ function AddWorkoutSetDialog({
         }
 
         if (
-            parsedRpe !== null &&
+            parsedRpe !==
+            null &&
             (
-                parsedRpe < 1 ||
-                parsedRpe > 10
+                parsedRpe <
+                1 ||
+                parsedRpe >
+                10
             )
         ) {
             setValidationError(
@@ -168,30 +218,52 @@ function AddWorkoutSetDialog({
                     ? 'Working'
                     : setType,
 
-            reps: null,
-            weightKg: null,
-            durationSeconds: null,
-            distanceMeters: null,
-            rpe: parsedRpe,
+            reps:
+                null,
+
+            weightKg:
+                null,
+
+            durationSeconds:
+                null,
+
+            distanceMeters:
+                null,
+
+            rpe:
+                parsedRpe,
 
             notes:
-                notes.trim().length > 0
+                notes
+                    .trim()
+                    .length >
+                    0
                     ? notes.trim()
                     : null,
         };
 
-        switch (exercise.trackingType) {
+        switch (
+        currentExercise.trackingType
+        ) {
             case 'WeightAndReps': {
                 const parsedReps =
-                    parseOptionalNumber(reps);
+                    parseOptionalNumber(
+                        reps
+                    );
 
                 const parsedWeight =
-                    parseOptionalNumber(weightKg);
+                    parseOptionalNumber(
+                        weight
+                    );
 
                 if (
-                    parsedReps === null ||
-                    !Number.isInteger(parsedReps) ||
-                    parsedReps <= 0
+                    parsedReps ===
+                    null ||
+                    !Number.isInteger(
+                        parsedReps
+                    ) ||
+                    parsedReps <=
+                    0
                 ) {
                     setValidationError(
                         'Repetitions must be a whole number greater than zero.'
@@ -201,8 +273,10 @@ function AddWorkoutSetDialog({
                 }
 
                 if (
-                    parsedWeight === null ||
-                    parsedWeight < 0
+                    parsedWeight ===
+                    null ||
+                    parsedWeight <
+                    0
                 ) {
                     setValidationError(
                         'Weight must be zero or greater.'
@@ -215,19 +289,28 @@ function AddWorkoutSetDialog({
                     parsedReps;
 
                 request.weightKg =
-                    parsedWeight;
+                    weightToKilograms(
+                        parsedWeight,
+                        weightUnit
+                    );
 
                 break;
             }
 
             case 'RepsOnly': {
                 const parsedReps =
-                    parseOptionalNumber(reps);
+                    parseOptionalNumber(
+                        reps
+                    );
 
                 if (
-                    parsedReps === null ||
-                    !Number.isInteger(parsedReps) ||
-                    parsedReps <= 0
+                    parsedReps ===
+                    null ||
+                    !Number.isInteger(
+                        parsedReps
+                    ) ||
+                    parsedReps <=
+                    0
                 ) {
                     setValidationError(
                         'Repetitions must be a whole number greater than zero.'
@@ -243,22 +326,25 @@ function AddWorkoutSetDialog({
             }
 
             case 'Duration': {
-                const durationResult =
+                const duration =
                     parseDuration(
                         durationMinutes,
                         durationSeconds
                     );
 
-                if (durationResult.error) {
+                if (
+                    duration.error
+                ) {
                     setValidationError(
-                        durationResult.error
+                        duration.error
                     );
 
                     return;
                 }
 
                 if (
-                    durationResult.value === null
+                    duration.value ===
+                    null
                 ) {
                     setValidationError(
                         'Duration is required.'
@@ -268,20 +354,22 @@ function AddWorkoutSetDialog({
                 }
 
                 request.durationSeconds =
-                    durationResult.value;
+                    duration.value;
 
                 break;
             }
 
             case 'DistanceAndDuration': {
-                const parsedDistanceKm =
+                const parsedDistance =
                     parseOptionalNumber(
-                        distanceKm
+                        distance
                     );
 
                 if (
-                    parsedDistanceKm === null ||
-                    parsedDistanceKm <= 0
+                    parsedDistance ===
+                    null ||
+                    parsedDistance <=
+                    0
                 ) {
                     setValidationError(
                         'Distance must be greater than zero.'
@@ -290,22 +378,25 @@ function AddWorkoutSetDialog({
                     return;
                 }
 
-                const durationResult =
+                const duration =
                     parseDuration(
                         durationMinutes,
                         durationSeconds
                     );
 
-                if (durationResult.error) {
+                if (
+                    duration.error
+                ) {
                     setValidationError(
-                        durationResult.error
+                        duration.error
                     );
 
                     return;
                 }
 
                 if (
-                    durationResult.value === null
+                    duration.value ===
+                    null
                 ) {
                     setValidationError(
                         'Duration is required.'
@@ -315,12 +406,13 @@ function AddWorkoutSetDialog({
                 }
 
                 request.distanceMeters =
-                    Math.round(
-                        parsedDistanceKm * 1000
+                    distanceToMeters(
+                        parsedDistance,
+                        distanceUnit
                     );
 
                 request.durationSeconds =
-                    durationResult.value;
+                    duration.value;
 
                 break;
             }
@@ -333,317 +425,464 @@ function AddWorkoutSetDialog({
                 return;
         }
 
-        await onSubmit(request);
+        await onSubmit(
+            request
+        );
     }
 
     function handleClose() {
-        if (isSubmitting) {
-            return;
+        if (
+            !isSubmitting
+        ) {
+            onClose();
         }
-
-        onClose();
     }
 
     return (
         <dialog
-            ref={dialogRef}
-            className="workout-dialog workout-set-dialog"
-            aria-labelledby="add-workout-set-title"
-            onCancel={(event) => {
-                event.preventDefault();
-                handleClose();
-            }}
-            onClick={(event) => {
-                if (
-                    event.target ===
-                    event.currentTarget
-                ) {
-                    handleClose();
-                }
-            }}
+            ref= {
+        dialogRef
+    }
+    className = "workout-dialog workout-set-dialog"
+    aria-labelledby="add-workout-set-title"
+    onCancel = {(
+        event
+    ) => {
+        event.preventDefault();
+        handleClose();
+    }
+}
+onClick = {(
+    event
+) => {
+    if (
+        event.target ===
+        event.currentTarget
+    ) {
+        handleClose();
+    }
+}}
         >
-            <form
+    <form
                 className="workout-dialog__content"
-                onSubmit={handleSubmit}
-            >
-                <header className="workout-dialog__header">
-                    <div>
-                        <p className="workout-dialog__eyebrow">
-                            {formatTrackingType(
-                                exercise.trackingType
-                            )}
+onSubmit = {
+    handleSubmit
+}
+    >
+    <header className="workout-dialog__header" >
+        <div>
+        <p className="workout-dialog__eyebrow" >
+        {
+            formatTrackingType(
+                exercise.trackingType
+                            )
+        }
+            </p>
+
+            < h2 id = "add-workout-set-title" >
+                Add Set
+                    </h2>
+
+                    < p className = "workout-set-dialog__exercise-name" >
+                    { exercise.exerciseName }
                         </p>
-
-                        <h2 id="add-workout-set-title">
-                            Add Set
-                        </h2>
-
-                        <p className="workout-set-dialog__exercise-name">
-                            {exercise.exerciseName}
-                        </p>
-                    </div>
-
-                    <button
-                        type="button"
-                        className="workout-dialog__close"
-                        aria-label="Close"
-                        disabled={isSubmitting}
-                        onClick={handleClose}
-                    >
-                        ×
-                    </button>
-                </header>
-
-                <p className="workout-set-dialog__description">
-                    {getTrackingDescription(
-                        exercise.trackingType
-                    )}
-                </p>
-
-                <div className="workout-form">
-                    {isCardio ? (
-                        <div className="workout-form__field">
-                            <span>Set type</span>
-
-                            <div className="workout-set-dialog__fixed-value">
-                                Working
-                            </div>
                         </div>
-                    ) : (
-                        <label className="workout-form__field">
-                            <span>Set type</span>
 
-                            <select
-                                value={setType}
-                                disabled={isSubmitting}
-                                onChange={(event) =>
-                                    setSetType(
-                                        event.target
-                                            .value as SetType
-                                    )
+                        < button
+type = "button"
+className = "workout-dialog__close"
+aria-label="Close"
+disabled = {
+    isSubmitting
+}
+onClick = {
+    handleClose
+}
+    >
+                        Ã—
+</button>
+    </header>
+
+    < p className = "workout-set-dialog__description" >
+    {
+        getTrackingDescription(
+            exercise.trackingType
+                    )
+    }
+        </p>
+
+        < div className = "workout-form" >
+            {
+                isCardio?(
+                        <div className = "workout-form__field" >
+                        <span>
+                        Set type
+                            </ span >
+
+            <div className="workout-set-dialog__fixed-value" >
+                Working
+                </div>
+                </div>
+                    ) : (
+    <label className= "workout-form__field" >
+    <span>
+    Set type
+        </span>
+
+        < select
+value = {
+    setType
+}
+disabled = {
+    isSubmitting
+}
+onChange = {(
+    event
+) =>
+setSetType(
+    event
+        .target
+        .value as SetType
+)
                                 }
                             >
-                                <option value="Warmup">
-                                    Warmup
-                                </option>
+    <option value="Warmup" >
+        Warmup
+        </option>
 
-                                <option value="Working">
-                                    Working
-                                </option>
+        < option value = "Working" >
+            Working
+            </option>
 
-                                <option value="Drop">
-                                    Drop
-                                </option>
+            < option value = "Drop" >
+                Drop
+                </option>
 
-                                <option value="Failure">
-                                    Failure
-                                </option>
-                            </select>
-                        </label>
+                < option value = "Failure" >
+                    Failure
+                    </option>
+                    </select>
+                    </label>
                     )}
 
-                    {exercise.trackingType ===
-                        'WeightAndReps' && (
-                            <div className="workout-set-dialog__field-grid">
-                                <label className="workout-form__field">
-                                    <span>Weight (kg)</span>
+{
+    exercise.trackingType ===
+    'WeightAndReps' && (
+        <div className="workout-set-dialog__field-grid" >
+            <label className="workout-form__field" >
+                <span>
+                Weight(
+                    {
+                        getWeightUnitLabel(
+                            weightUnit
+                        )
+                    }
+                )
+                </span>
 
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        step="0.1"
-                                        inputMode="decimal"
-                                        value={weightKg}
-                                        placeholder="80"
-                                        disabled={isSubmitting}
-                                        onChange={(event) =>
-                                            setWeightKg(
-                                                event.target.value
-                                            )
-                                        }
-                                    />
-                                </label>
-
-                                <label className="workout-form__field">
-                                    <span>Reps</span>
-
-                                    <input
-                                        type="number"
-                                        min="1"
-                                        step="1"
-                                        inputMode="numeric"
-                                        value={reps}
-                                        placeholder="8"
-                                        disabled={isSubmitting}
-                                        onChange={(event) =>
-                                            setReps(
-                                                event.target.value
-                                            )
-                                        }
-                                    />
-                                </label>
-                            </div>
-                        )}
-
-                    {exercise.trackingType ===
-                        'RepsOnly' && (
-                            <label className="workout-form__field">
-                                <span>Reps</span>
-
-                                <input
-                                    type="number"
-                                    min="1"
-                                    step="1"
-                                    inputMode="numeric"
-                                    value={reps}
-                                    placeholder="10"
-                                    disabled={isSubmitting}
-                                    onChange={(event) =>
-                                        setReps(
-                                            event.target.value
-                                        )
+                < input
+    type = "number"
+    min = "0"
+    step = {
+        weightUnit ===
+        'Pounds'
+        ? '1'
+        : '0.5'
+}
+inputMode = "decimal"
+value = {
+    weight
+}
+placeholder = {
+    weightUnit ===
+    'Pounds'
+    ? '175'
+    : '80'
+                                    }
+disabled = {
+    isSubmitting
+}
+onChange = {(
+    event
+) =>
+setWeight(
+    event
+        .target
+        .value
+)
                                     }
                                 />
-                            </label>
-                        )}
+    </label>
 
-                    {exercise.trackingType ===
-                        'Duration' && (
-                            <DurationFields
-                                minutes={durationMinutes}
-                                seconds={durationSeconds}
-                                disabled={isSubmitting}
-                                onMinutesChange={
-                                    setDurationMinutes
-                                }
-                                onSecondsChange={
-                                    setDurationSeconds
-                                }
+    < label className = "workout-form__field" >
+        <span>
+        Reps
+        </span>
+
+        < input
+type = "number"
+min = "1"
+step = "1"
+inputMode = "numeric"
+value = {
+    reps
+}
+placeholder = "8"
+disabled = {
+    isSubmitting
+}
+onChange = {(
+    event
+) =>
+setReps(
+    event
+        .target
+        .value
+)
+                                    }
+                                />
+    </label>
+    </div>
+                    )}
+
+{
+    exercise.trackingType ===
+    'RepsOnly' && (
+        <label className="workout-form__field" >
+            <span>
+            Reps
+            </span>
+
+            < input
+    type = "number"
+    min = "1"
+    step = "1"
+    inputMode = "numeric"
+    value = {
+        reps
+    }
+    placeholder = "10"
+    disabled = {
+        isSubmitting
+    }
+    onChange = {(
+        event
+    ) =>
+    setReps(
+        event
+            .target
+            .value
+    )
+}
                             />
-                        )}
+    </label>
+                    )}
 
-                    {exercise.trackingType ===
-                        'DistanceAndDuration' && (
-                            <>
-                                <label className="workout-form__field">
-                                    <span>Distance (km)</span>
+{
+    exercise.trackingType ===
+    'Duration' && (
+        <DurationFields
+                            minutes={
+        durationMinutes
+    }
+    seconds = {
+        durationSeconds
+    }
+    disabled = {
+        isSubmitting
+    }
+    onMinutesChange = {
+        setDurationMinutes
+    }
+    onSecondsChange = {
+        setDurationSeconds
+    }
+        />
+                    )
+}
 
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        step="0.01"
-                                        inputMode="decimal"
-                                        value={distanceKm}
-                                        placeholder="5"
-                                        disabled={isSubmitting}
-                                        onChange={(event) =>
-                                            setDistanceKm(
-                                                event.target.value
-                                            )
-                                        }
-                                    />
-                                </label>
+{
+    exercise.trackingType ===
+    'DistanceAndDuration' && (
+        <>
+        <label className="workout-form__field" >
+            <span>
+            Distance(
+                {
+                    getDistanceUnitLabel(
+                        distanceUnit
+                    )
+                }
+            )
+            </span>
 
-                                <DurationFields
-                                    minutes={durationMinutes}
-                                    seconds={durationSeconds}
-                                    disabled={isSubmitting}
-                                    onMinutesChange={
-                                        setDurationMinutes
-                                    }
-                                    onSecondsChange={
-                                        setDurationSeconds
+            < input
+    type = "number"
+    min = "0"
+    step = "0.01"
+    inputMode = "decimal"
+    value = {
+        distance
+    }
+    placeholder = {
+        distanceUnit ===
+        'Miles'
+        ? '3.1'
+        : '5'
+}
+disabled = {
+    isSubmitting
+}
+onChange = {(
+    event
+) =>
+setDistance(
+    event
+        .target
+        .value
+)
                                     }
                                 />
-                            </>
-                        )}
+    </label>
 
-                    <label className="workout-form__field">
-                        <span>
-                            RPE
-                            <span className="workout-form__optional">
-                                {' '}
-                                — optional
-                            </span>
-                        </span>
+    < DurationFields
+minutes = {
+    durationMinutes
+}
+seconds = {
+    durationSeconds
+}
+disabled = {
+    isSubmitting
+}
+onMinutesChange = {
+    setDurationMinutes
+}
+onSecondsChange = {
+    setDurationSeconds
+}
+    />
+    </>
+                    )}
 
-                        <input
-                            type="number"
-                            min="1"
-                            max="10"
-                            step="0.5"
-                            inputMode="decimal"
-                            value={rpe}
-                            placeholder="8"
-                            disabled={isSubmitting}
-                            onChange={(event) =>
-                                setRpe(
-                                    event.target.value
-                                )
+<label className="workout-form__field" >
+    <span>
+    RPE
+    < span className = "workout-form__optional" >
+    { ' '}
+                                â€” optional
+    </span>
+    </span>
+
+    < input
+type = "number"
+min = "1"
+max = "10"
+step = "0.5"
+inputMode = "decimal"
+value = {
+    rpe
+}
+placeholder = "8"
+disabled = {
+    isSubmitting
+}
+onChange = {(
+    event
+) =>
+setRpe(
+    event
+        .target
+        .value
+)
                             }
                         />
 
-                        <small className="workout-form__help">
-                            Rate perceived exertion from
-                            1 to 10.
-                        </small>
-                    </label>
+    < small className = "workout-form__help" >
+        Rate perceived exertion
+                            from 1 to 10.
+    </small>
+    </label>
 
-                    <label className="workout-form__field">
-                        <span>
-                            Notes
-                            <span className="workout-form__optional">
-                                {' '}
-                                — optional
-                            </span>
-                        </span>
+    < label className = "workout-form__field" >
+        <span>
+        Notes
+        < span className = "workout-form__optional" >
+        { ' '}
+                                â€” optional
+    </span>
+    </span>
 
-                        <textarea
-                            rows={3}
-                            maxLength={1000}
-                            value={notes}
-                            placeholder="Technique notes, pacing, how the set felt..."
-                            disabled={isSubmitting}
-                            onChange={(event) =>
-                                setNotes(
-                                    event.target.value
-                                )
+    < textarea
+rows = {
+    3
+                            }
+maxLength = {
+    1000
+                            }
+value = {
+    notes
+}
+placeholder = "Technique notes, pacing, how the set felt..."
+disabled = {
+    isSubmitting
+}
+onChange = {(
+    event
+) =>
+setNotes(
+    event
+        .target
+        .value
+)
                             }
                         />
-                    </label>
-                </div>
+    </label>
+    </div>
 
-                {(validationError || error) && (
-                    <div
+{
+    (validationError ||
+        error) && (
+        <div
                         className="workout-form__error"
-                        role="alert"
-                    >
-                        {validationError ?? error}
-                    </div>
+    role = "alert"
+        >
+    { validationError ??
+        error
+}
+</div>
                 )}
 
-                <footer className="workout-dialog__actions">
-                    <button
+<footer className="workout-dialog__actions" >
+    <button
                         type="button"
-                        className="workout-button workout-button--secondary"
-                        disabled={isSubmitting}
-                        onClick={handleClose}
-                    >
-                        Cancel
-                    </button>
+className = "workout-button workout-button--secondary"
+disabled = {
+    isSubmitting
+}
+onClick = {
+    handleClose
+}
+    >
+    Cancel
+    </button>
 
-                    <button
-                        type="submit"
-                        className="workout-button workout-button--primary"
-                        disabled={isSubmitting}
-                    >
-                        {isSubmitting
-                            ? 'Adding...'
-                            : 'Add Set'}
-                    </button>
-                </footer>
-            </form>
-        </dialog>
+    < button
+type = "submit"
+className = "workout-button workout-button--primary"
+disabled = {
+    isSubmitting
+}
+    >
+{
+    isSubmitting
+    ? 'Adding...'
+        : 'Add Set'
+}
+    </button>
+    </footer>
+    </form>
+    </dialog>
     );
 }
 
@@ -651,9 +890,11 @@ interface DurationFieldsProps {
     minutes: string;
     seconds: string;
     disabled: boolean;
+
     onMinutesChange: (
         value: string
     ) => void;
+
     onSecondsChange: (
         value: string
     ) => void;
@@ -667,50 +908,72 @@ function DurationFields({
     onSecondsChange,
 }: DurationFieldsProps) {
     return (
-        <fieldset className="workout-duration-fields">
-            <legend>Duration</legend>
+        <fieldset className= "workout-duration-fields" >
+        <legend>
+        Duration
+        </legend>
 
-            <div className="workout-set-dialog__field-grid">
-                <label className="workout-form__field">
-                    <span>Minutes</span>
+        < div className = "workout-set-dialog__field-grid" >
+            <label className="workout-form__field" >
+                <span>
+                Minutes
+                </span>
 
-                    <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        inputMode="numeric"
-                        value={minutes}
-                        placeholder="25"
-                        disabled={disabled}
-                        onChange={(event) =>
-                            onMinutesChange(
-                                event.target.value
-                            )
+                < input
+    type = "number"
+    min = "0"
+    step = "1"
+    inputMode = "numeric"
+    value = {
+        minutes
+    }
+    placeholder = "25"
+    disabled = {
+        disabled
+    }
+    onChange = {(
+        event
+    ) =>
+    onMinutesChange(
+        event
+            .target
+            .value
+    )
+}
+                    />
+    </label>
+
+    < label className = "workout-form__field" >
+        <span>
+        Seconds
+        </span>
+
+        < input
+type = "number"
+min = "0"
+max = "59"
+step = "1"
+inputMode = "numeric"
+value = {
+    seconds
+}
+placeholder = "00"
+disabled = {
+    disabled
+}
+onChange = {(
+    event
+) =>
+onSecondsChange(
+    event
+        .target
+        .value
+)
                         }
                     />
-                </label>
-
-                <label className="workout-form__field">
-                    <span>Seconds</span>
-
-                    <input
-                        type="number"
-                        min="0"
-                        max="59"
-                        step="1"
-                        inputMode="numeric"
-                        value={seconds}
-                        placeholder="00"
-                        disabled={disabled}
-                        onChange={(event) =>
-                            onSecondsChange(
-                                event.target.value
-                            )
-                        }
-                    />
-                </label>
-            </div>
-        </fieldset>
+    </label>
+    </div>
+    </fieldset>
     );
 }
 
@@ -724,68 +987,102 @@ function parseDuration(
     secondsText: string
 ): DurationParseResult {
     const hasMinutes =
-        minutesText.trim().length > 0;
+        minutesText
+            .trim()
+            .length >
+        0;
 
     const hasSeconds =
-        secondsText.trim().length > 0;
+        secondsText
+            .trim()
+            .length >
+        0;
 
     if (
         !hasMinutes &&
         !hasSeconds
     ) {
         return {
-            value: null,
-            error: null,
+            value:
+                null,
+
+            error:
+                null,
         };
     }
 
     const minutes =
         hasMinutes
-            ? Number(minutesText)
+            ? Number(
+                minutesText
+            )
             : 0;
 
     const seconds =
         hasSeconds
-            ? Number(secondsText)
+            ? Number(
+                secondsText
+            )
             : 0;
 
     if (
-        !Number.isInteger(minutes) ||
-        minutes < 0
+        !Number.isInteger(
+            minutes
+        ) ||
+        minutes <
+        0
     ) {
         return {
-            value: null,
+            value:
+                null,
+
             error:
                 'Duration minutes must be a whole number of zero or greater.',
         };
     }
 
     if (
-        !Number.isInteger(seconds) ||
-        seconds < 0 ||
-        seconds > 59
+        !Number.isInteger(
+            seconds
+        ) ||
+        seconds <
+        0 ||
+        seconds >
+        59
     ) {
         return {
-            value: null,
+            value:
+                null,
+
             error:
                 'Duration seconds must be a whole number between 0 and 59.',
         };
     }
 
     const totalSeconds =
-        minutes * 60 + seconds;
+        minutes *
+        60 +
+        seconds;
 
-    if (totalSeconds <= 0) {
+    if (
+        totalSeconds <=
+        0
+    ) {
         return {
-            value: null,
+            value:
+                null,
+
             error:
                 'Duration must be greater than zero.',
         };
     }
 
     return {
-        value: totalSeconds,
-        error: null,
+        value:
+            totalSeconds,
+
+        error:
+            null,
     };
 }
 
@@ -800,9 +1097,13 @@ function parseOptionalNumber(
     }
 
     const parsed =
-        Number(normalized);
+        Number(
+            normalized
+        );
 
-    return Number.isFinite(parsed)
+    return Number.isFinite(
+        parsed
+    )
         ? parsed
         : null;
 }
@@ -811,7 +1112,9 @@ function getTrackingDescription(
     trackingType:
         WorkoutExercise['trackingType']
 ): string {
-    switch (trackingType) {
+    switch (
+    trackingType
+    ) {
         case 'WeightAndReps':
             return 'Record the weight and repetitions completed for this set.';
 
@@ -833,7 +1136,9 @@ function formatTrackingType(
     trackingType:
         WorkoutExercise['trackingType']
 ): string {
-    switch (trackingType) {
+    switch (
+    trackingType
+    ) {
         case 'WeightAndReps':
             return 'Weight + Reps';
 
