@@ -6,24 +6,25 @@ The project is being built as a portfolio application with a separate ASP.NET Co
 
 ## Current Status
 
-Exercise Management, the initial Workout Logging workflow, Workout History, and Phase 8 — Progress Tracking are complete for the current project scope. Phase 9 — Authentication is complete for the current scope. The application now also includes an authenticated Profile/Settings API and React Settings page for display name, preferred weight unit, and preferred distance unit. Active Workout set entry and current Workout set display respect those preferences while the API/database continue storing canonical kilograms and meters.
+Exercise Management, Workout Logging, Workout History, Phase 8 — Progress Tracking, and Phase 9 — Authentication are complete for the current project scope. Profile/Settings now acts as the single source of truth for preferred weight and distance units across active logging, historical Exercise Progress, Personal Records, Performance Trends, Strength Volume, cardio analytics, and Body Measurements.
+
+The API/database continue storing canonical kilograms, metres, seconds, and seconds-per-kilometre. React converts values at input/display boundaries according to the authenticated user's preferences, so changing Settings updates presentation without rewriting historical records.
 
 ### Current Development Focus
 
-Authentication and claims-based ownership are complete for the current project scope. The current development focus is **Profile, Preferences, and Unit-Aware Training**:
+Part 82 — **Global Unit Preference Propagation** — is complete for the current scope:
 
-- Authenticated Profile/Settings API
-- Editable display name
-- Preferred weight unit: Kilograms or Pounds
-- Preferred distance unit: Kilometers or Miles
-- Shared unit-conversion helpers in the React client
-- Unit-aware Add Set and Edit Set dialogs
-- Unit-aware current Workout set summaries
-- Canonical database storage remains kilograms and meters
-- Profile saves refresh the authenticated React session so preferences update immediately
-- Next: propagate the same preferences through Workout History, Exercise Progress, Strength Volume, cardio analytics, and Body Measurements
+- Kilograms / Pounds preference propagated through active Workout logging and historical Exercise Progress
+- Kilometers / Miles preference propagated through cardio history and analytics
+- Personal Records use preferred weight, distance, volume, and pace units
+- Exercise Performance Trends use preferred units in summaries, axes, tooltips, tables, and change values
+- Strength Volume displays `kg·reps` or `lb·reps`
+- Cardio Summary displays kilometres/miles and `/km` or `/mi` pace
+- Body Measurements use the Profile weight preference for entry, cards, summaries, and charts
+- Canonical persistence remains unchanged
+- No Part 82 database migration was required
 
-Additional Progress metrics remain deferred until after the MVP preference/deployment path.
+The next major project focus is the Mobile/PWA and deployment path, with additional Progress features intentionally deferred until after the MVP deployment workflow.
 
 ---
 
@@ -363,7 +364,7 @@ Owns:
 - BodyMeasurements
 - Custom Exercises
 
-Authentication has not yet been implemented. A server-controlled development user currently provides Workout ownership.
+Authentication is implemented with ASP.NET Core Identity. User-owned resources are scoped to the authenticated Identity user.
 
 ### Exercise
 
@@ -577,7 +578,7 @@ If historical correction is ever required in the future, it should be introduced
 
 ## Authentication Foundation
 
-ASP.NET Core Identity is integrated at the persistence/service layer while the existing development current-user abstraction remains active temporarily.
+ASP.NET Core Identity is integrated across persistence, authentication, and application ownership.
 
 `ApplicationUser` now derives from:
 
@@ -685,7 +686,7 @@ Existing Workout, Body Measurement, and custom Exercise ownership remains attach
 
 ## Profile and Unit Preferences
 
-Authenticated users can manage:
+Authenticated users manage:
 
 ```text
 DisplayName
@@ -700,7 +701,7 @@ GET /api/profile
 PUT /api/profile
 ```
 
-The email address is displayed in Settings but is not editable in this profile step because changing an Identity email has separate account-security implications.
+The email address is displayed in Settings but is not editable in this profile workflow because changing an Identity email has separate account-security implications.
 
 Supported preferences:
 
@@ -714,30 +715,56 @@ Distance:
 - Miles
 ```
 
-The database remains canonical:
+The database and API remain canonical:
 
 ```text
-WorkoutSet.WeightKg
-BodyMeasurement.WeightKg
-DistanceMeters
+WorkoutSet.WeightKg            → kilograms
+BodyMeasurement.WeightKg       → kilograms
+DistanceMeters                  → metres
+DurationSeconds                 → seconds
+AveragePaceSecondsPerKilometer  → seconds per kilometre
 ```
 
-The frontend converts at the UI boundary. For example, a user entering `225 lb` sends approximately `102.058283 kg` to the Workout API, and a stored `100 kg` set is shown as approximately `220.46 lb` when Pounds is selected.
-
-Reusable conversions live in:
+Reusable conversion/formatting logic lives primarily in:
 
 ```text
 src/fitness-tracker-web/src/utils/units.ts
 ```
 
-The active Workout experience now applies preferences to:
+The frontend applies preferences at the UI boundary. Examples:
 
-- Add Set weight entry
-- Edit Set weight entry
-- Add/Edit cardio distance entry
+```text
+Stored 100 kg
+→ 100 kg when Kilograms is selected
+→ approximately 220.46 lb when Pounds is selected
+
+Stored 5000 metres
+→ 5 km when Kilometers is selected
+→ approximately 3.11 mi when Miles is selected
+
+Stored 300 seconds/km
+→ 5:00 /km when Kilometers is selected
+→ approximately 8:03 /mi when Miles is selected
+```
+
+Unit preferences now propagate through:
+
+- Add Set and Edit Set dialogs
 - Current Workout set summaries
+- Exercise History Set summaries
+- Exercise Personal Records
+- Exercise Performance Trend summaries
+- Exercise Performance Trend y-axis values
+- Exercise Performance Trend point tooltips
+- Exercise Performance Trend data tables
+- Strength Volume summary cards, bars, accessible labels, and tables
+- Cardio Summary distance cards, chart bars, longest-session values, and tables
+- Cardio average pace
+- Body Measurement entry/edit dialogs
+- Body Measurement cards and summary metrics
+- Body Composition trend weight axis, tooltips, and table
 
-The next unit-propagation step can apply the same utilities to completed Workout history, Exercise Progress, Strength Volume, cardio analytics, and Body Measurements.
+Changing a preference never rewrites existing Workout, Progress, or Body Measurement records. The same canonical source data is reformatted immediately using the authenticated user's current Settings.
 
 ## Authentication Security Hardening
 
@@ -905,9 +932,10 @@ Current migrations:
 ```text
 InitialCreate
 SeedBuiltInExercises
+AddIdentityFoundation
 ```
 
-No additional migrations were required for the React Workout Logging or Workout History work.
+Part 82 changes only frontend presentation/conversion behavior and required no additional database migration.
 
 ---
 
@@ -1152,6 +1180,9 @@ Exercise-specific completed performance history
 
 /progress/body
 Body Measurement history and management
+
+/settings
+Authenticated profile and unit preferences
 ```
 
 The shared Workout detail route is lifecycle-aware:
@@ -1271,8 +1302,9 @@ Supports:
 - Optional body-fat percentage
 - Optional notes
 - Local date/time input converted to UTC for the API
-- Kilogram/pound display selector
-- Kilogram/pound entry conversion while preserving canonical kilogram API storage
+- Profile-driven Kilograms/Pounds display and entry conversion
+- Canonical kilogram API/database persistence
+- Settings link for changing the global weight preference
 - Latest weight summary
 - Change from earliest recorded weight
 - Latest body-fat summary when available
@@ -1300,12 +1332,14 @@ Supports:
 - Completed Workout occurrences only
 - Historical Sets grouped by Workout
 - Tracking-specific Set summaries
+- Profile-driven kg/lb and km/mi historical display
 - SetType, RPE, and notes display
 - Exercise-specific Workout notes
 - Links back to the originating completed Workout
 - Session count and total historical Set count
 - Most-recent and first-logged timestamps
 - Tracking-type-specific personal-record cards
+- Unit-aware record display for weight, volume, distance, and pace
 - Source Workout and Set references for each record
 - Generalized progress trend chart for every ExerciseTrackingType
 - WeightAndReps metrics: heaviest weight, most reps, highest set volume
@@ -1315,16 +1349,13 @@ Supports:
 - Per-session best-value aggregation
 - Metric-aware higher-is-better / lower-is-better selection
 - Earliest/latest/best/change trend summaries
+- Preferred-unit trend axes, tooltips, tables, and summary values
 - Accessible SVG point labels and data table
 - Archived Exercise history remains viewable
 - Empty-history state
 - API error/loading states
 - Responsive historical Set, record, and trend layouts
 - Direct Exercise History links from Workout Exercise cards
-
-
-
-
 
 ### Shared Aggregate Progress Controls
 
@@ -1378,7 +1409,7 @@ Eligible cardio Sets:
 
 Duration-only Cardio Exercises contribute to total cardio duration and session count, but not to distance or pace. Distance-and-duration Exercises contribute to distance, duration, and pace.
 
-Average pace is distance-weighted:
+Average pace is calculated canonically as:
 
 ```text
 distance-bearing duration seconds
@@ -1403,20 +1434,19 @@ React derives:
 - Distance and duration chart modes
 - Sessions, distance, duration, average pace, and longest-session data per period
 
-Distances remain canonical metres in the API and are presented as kilometres in React. Durations remain canonical seconds.
-
+The API remains canonical in metres, seconds, and seconds-per-kilometre. React presents distance as kilometres or miles and pace as `/km` or `/mi` according to the authenticated user's Profile preference. Chart proportions and aggregate calculations remain based on canonical values.
 
 ### Strength Volume Load
 
 The Progress Hub includes aggregate strength volume-load analytics backed by a dedicated current-user-scoped progress endpoint.
 
-Volume load is defined as:
+Volume load is defined canonically as:
 
 ```text
 WeightKg × Reps
 ```
 
-and then summed across eligible Sets.
+and summed across eligible Sets.
 
 Eligibility rules:
 
@@ -1429,7 +1459,7 @@ Eligibility rules:
 - `RepsOnly`, `Duration`, and `DistanceAndDuration` Sets do not contribute to volume load
 - Active Workouts do not contribute until completion
 
-The API returns compact completed-Workout volume data with per-Exercise contribution totals. React derives:
+The API returns completed-Workout volume data in canonical kilogram-based volume with per-Exercise contribution totals. React derives:
 
 - Current-week volume load
 - Current-month volume load
@@ -1441,8 +1471,14 @@ The API returns compact completed-Workout volume data with per-Exercise contribu
 - Top Exercise by volume load per period
 - One expandable table for the selected period view
 
-Volume load is displayed as `kg·reps` to make the calculation explicit and distinguish it from body weight.
+Display follows the user's Profile weight preference:
 
+```text
+Kilograms → kg·reps
+Pounds    → lb·reps
+```
+
+Bar heights and aggregation remain canonical, while labels, accessible descriptions, summary cards, and tables are converted only for presentation.
 
 ### Workout Frequency
 
@@ -1545,26 +1581,27 @@ The Exercise History page supports session-level trend charts for every current 
 
 Each completed Workout contributes at most one point per selected metric. The point represents the best eligible finalized Set for that metric in that session.
 
-Most metrics treat a larger value as the record/best value. `Fastest Pace` is intentionally lower-is-better because it stores seconds per kilometre.
+Most metrics treat a larger value as the record/best value. `Fastest Pace` is intentionally lower-is-better because the canonical metric is seconds per kilometre.
 
 Historical Exercise entries arrive newest-first from the API, while chart points are intentionally sorted oldest-to-newest for left-to-right trend visualization.
 
 The chart is rendered with native React/SVG rather than an external charting dependency.
 
-The trend view includes:
+Canonical trend point values are preserved while the presentation layer applies the authenticated user's current preferences. Unit-aware rendering includes:
 
-- Tracking-type-specific metric controls
-- Earliest value
-- Latest value
-- Best value
-- Absolute change from earliest to latest
-- Percentage change when the earliest value is greater than zero
-- Pace-aware faster/slower change wording
-- Accessible/focusable SVG point labels
-- A compact data table containing the same chart values and source Workout links
+- Weight: kg or lb
+- Set volume: kg·reps or lb·reps
+- Distance: km or mi
+- Pace: /km or /mi
+- Earliest/latest/best values
+- Absolute change values
+- Y-axis labels
+- Point tooltips
+- Expanded chart-data table
+
+The trend view also includes tracking-type-specific metric controls, percentage change, pace-aware faster/slower wording, accessible/focusable SVG point labels, and source Workout links.
 
 No progress values are persisted separately; trends are derived from finalized completed-Workout history.
-
 
 ---
 
@@ -1605,12 +1642,20 @@ Each record retains its source:
 - Set type
 - source Set details
 
+Record selection remains based on canonical values. Display formatting then applies Profile preferences:
+
+```text
+Heaviest Weight    → kg or lb
+Highest Set Volume → kg·reps or lb·reps
+Longest Distance   → km or mi
+Fastest Pace       → /km or /mi
+```
+
+The canonical `metricValue` is kept separate from the formatted `displayValue`, so changing Settings cannot alter which historical Set owns the record.
+
 When two performances have the same record value, the most recent one is retained because Exercise History arrives newest-first and record replacement occurs only for a strictly better value.
 
 The implementation uses finalized completed-Workout data only, so active-session corrections cannot temporarily alter Progress records.
-
-Records remain derived instead of persisted so corrected or newly finalized historical data automatically produces the appropriate current record without synchronization logic.
-
 
 ---
 
@@ -1625,14 +1670,15 @@ The combined trend:
 - Sorts points oldest-to-newest for visualization
 - Preserves actual timestamp spacing on the horizontal axis
 - Uses a left y-axis for weight and a right y-axis for body-fat percentage
-- Keeps weight calculations in canonical kilograms while formatting labels in the selected kg/lb display unit
+- Keeps weight calculations in canonical kilograms
+- Formats weight using the authenticated user's global Kilograms/Pounds preference
 - Does not invent or interpolate missing body-fat measurements
 - Shows weight and body-fat change summaries without assigning a positive or negative judgment
 - Keeps SVG points keyboard-focusable
 - Provides one expandable HTML data table for Date, Weight, Body Fat, and Notes
-- Requires no additional API request when the display unit changes
+- Requires no additional API request when the weight preference changes
 
-The two y-axes allow weight and body-fat percentage to share one timeline without pretending that kilograms/pounds and percentages use the same numeric scale.
+The two y-axes allow weight and body-fat percentage to share one timeline without pretending that weight and percentages use the same numeric scale.
 
 ---
 
@@ -1661,6 +1707,11 @@ Persistence uses:
 - Kilograms
 - Metres
 - Seconds
+- Seconds per kilometre for canonical pace metrics
+
+### Global Unit Preferences
+
+The authenticated Profile preference changes presentation and input units, not stored historical values. React converts at the UI boundary so one canonical dataset can be displayed consistently as kg/lb, km/mi, kg·reps/lb·reps, and /km or /mi pace.
 
 ### UTC Timestamps
 
@@ -2151,9 +2202,9 @@ These are intentionally deferred until after the MVP authentication/deployment p
 - [x] Add reusable weight/distance conversion helpers
 - [x] Make active Workout set entry unit-aware
 - [x] Make active Workout set display unit-aware
-- [ ] Propagate preferences across Workout History and Exercise Progress
-- [ ] Propagate preferences across Strength Volume and cardio analytics
-- [ ] Propagate preferences across Body Measurements
+- [x] Propagate preferences across Exercise History, Personal Records, and Exercise Performance Trends
+- [x] Propagate preferences across Strength Volume and cardio analytics
+- [x] Propagate preferences across Body Measurements
 
 ### Phase 10 — Mobile / PWA
 
@@ -2234,6 +2285,15 @@ Add cardio aggregate progress analytics
 Consolidate progress analytics controls
 Add ASP.NET Core Identity foundation
 Add authentication API and cookie sessions
+Add claims-based authenticated ownership and custom Exercise scoping
+Harden cookie authentication with antiforgery and stale-session handling
+Add Profile and Settings preferences
+Make active Workout logging unit-aware
+Propagate unit preferences through Exercise History and Personal Records
+Make Exercise Performance Trends unit-aware
+Make Strength Volume and Cardio Progress unit-aware
+Make Body Measurements use global Profile weight preference
+Complete global unit preference propagation
 ```
 
 
@@ -2247,10 +2307,12 @@ The project currently demonstrates:
 - C# and ASP.NET Core API development
 - REST API design
 - Entity Framework Core
+- ASP.NET Core Identity with GUID keys
+- Cookie authentication and antiforgery protection
+- Claims-based resource ownership
 - Relational database modeling
 - SQLite persistence
-- Database migrations
-- Seed data
+- Database migrations and seed data
 - DTO-based API contracts
 - Service-layer architecture
 - Server-controlled resource ownership
@@ -2264,25 +2326,24 @@ The project currently demonstrates:
 - ProblemDetails error handling
 - Tracking-specific form design
 - Canonical-unit conversion
+- Global authenticated unit preferences
+- Unit-aware analytics and historical views
 - Lifecycle-aware UI behavior
 - Active-resource mutation and synchronization
 - Destructive-action confirmation workflows
 - Client-side search and filtering
 - Date-based history navigation
-- Derived duration calculations
+- Derived duration, pace, volume, PR, and trend calculations
 - Filter-aware aggregate metrics
 - Explicit immutable-history design
-- Lifecycle-aware navigation
 - Current-user-scoped Body Measurement CRUD API
-- Canonical kilogram body-weight persistence
+- Canonical kilogram/metre persistence with kg/lb and km/mi presentation
 - Git-based incremental development
 
-Exercise Management is complete end-to-end.
+Exercise Management, the initial Workout Logging workflow, Workout History, and the current Progress Tracking scope are complete end-to-end. Users can manage Exercises, create and complete Workouts, review immutable completed sessions, inspect Exercise-specific history and records, analyze performance trends, review strength/cardio aggregates, and track body composition.
 
-The initial Workout Logging workflow is complete end-to-end: users can create Workouts, edit active Workout metadata, manage Exercises, record/edit/remove tracking-specific Sets, complete the Workout, and review the resulting read-only session.
+Authentication is complete for the current project scope. ASP.NET Core Identity provides registration, login, logout, session restoration, claims-based ownership, custom Exercise scoping, antiforgery protection, stale-session handling, lockout behavior, and production HSTS configuration.
 
-Workout History is complete for the current project scope. Completed Workouts can be searched, filtered, browsed by month, summarized with duration and aggregate metrics, and opened in a lifecycle-aware read-only detail experience.
+Profile/Settings now provides a single authenticated source of truth for preferred weight and distance units. Active Workout logging converts friendly input to canonical kilograms/metres before API submission, while historical Exercise Progress, Personal Records, Performance Trends, Strength Volume, Cardio Progress, pace, and Body Measurements all render using the current Profile preferences. The underlying database remains canonical, so switching between kg/lb or km/mi never rewrites historical data.
 
-Authentication foundation work has begun with ASP.NET Core Identity using GUID keys and EF Core stores while preserving the existing user-owned domain model. The existing development current-user workflow remains temporarily active so established features continue working during the authentication transition.
-
-Progress Tracking now includes a current-user-scoped Exercise History API, matching TypeScript client contracts, a dedicated React Exercise History page, tracking-type-specific personal-record detection, interactive trend charts for every current tracking type, and a complete Body Measurement management workflow. Users can create, edit, delete, and review measurements through React while entering/displaying weight in kilograms or pounds; the API and database continue to use kilograms as the canonical persisted unit. The Body Measurement experience includes a combined interactive Body Composition chart that overlays body weight and optional body-fat percentage on one shared time axis, with separate y-axes and one chart-data table. The Progress Hub also derives completed-Workout frequency analytics from existing Workout summaries, including weekly/monthly views and distinct training-day counts. Strength volume-load analytics are sourced from a dedicated current-user-scoped progress endpoint that aggregates finalized positive-weight `WeightAndReps` Sets while preserving per-Exercise contribution totals. Cardio aggregate analytics use a separate current-user-scoped progress endpoint for finalized Cardio Sets, preserving canonical distance/duration values while deriving weekly/monthly distance, duration, session counts, pace, and longest-distance sessions in React. Aggregate Progress panels now share one 8-week/6-month period control and one page-level analysis timestamp, keeping Workout Frequency, Strength Volume, and Cardio Progress aligned without triggering additional API requests when the period changes.
+Part 82 required no schema migration. Both the React frontend build and the full .NET solution build were verified successfully after global unit propagation.

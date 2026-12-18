@@ -1,32 +1,37 @@
-export type BodyWeightDisplayUnit =
-    | 'Kilograms'
-    | 'Pounds';
+import type {
+    WeightUnit,
+} from '../types/auth';
 
-const poundsPerKilogram =
-    2.2046226218;
+import {
+    formatWeight,
+    getWeightUnitLabel,
+    weightForInput,
+    weightFromKilograms,
+    weightToKilograms,
+} from './units';
+
+export type BodyWeightDisplayUnit =
+    WeightUnit;
 
 export function convertKilogramsToDisplayWeight(
     weightKg: number,
     unit: BodyWeightDisplayUnit
 ): number {
-    return unit === 'Pounds'
-        ? weightKg *
-        poundsPerKilogram
-        : weightKg;
+    return weightFromKilograms(
+        weightKg,
+        unit
+    );
 }
 
 export function convertDisplayWeightToKilograms(
     weight: number,
     unit: BodyWeightDisplayUnit
 ): number {
-    const kilograms =
-        unit === 'Pounds'
-            ? weight /
-            poundsPerKilogram
-            : weight;
-
     return Number(
-        kilograms.toFixed(4)
+        weightToKilograms(
+            weight,
+            unit
+        ).toFixed(4)
     );
 }
 
@@ -34,17 +39,10 @@ export function formatBodyWeight(
     weightKg: number,
     unit: BodyWeightDisplayUnit
 ): string {
-    const value =
-        convertKilogramsToDisplayWeight(
-            weightKg,
-            unit
-        );
-
-    return (
-        `${formatNumber(value)} ` +
-        getBodyWeightUnitAbbreviation(
-            unit
-        )
+    return formatWeight(
+        weightKg,
+        unit,
+        2
     );
 }
 
@@ -53,7 +51,7 @@ export function formatBodyWeightChange(
     unit: BodyWeightDisplayUnit
 ): string {
     const value =
-        convertKilogramsToDisplayWeight(
+        weightFromKilograms(
             changeKg,
             unit
         );
@@ -74,7 +72,7 @@ export function formatBodyWeightChange(
         `${formatNumber(
             normalizedValue
         )} ` +
-        getBodyWeightUnitAbbreviation(
+        getWeightUnitLabel(
             unit
         )
     );
@@ -83,9 +81,9 @@ export function formatBodyWeightChange(
 export function getBodyWeightUnitAbbreviation(
     unit: BodyWeightDisplayUnit
 ): string {
-    return unit === 'Pounds'
-        ? 'lb'
-        : 'kg';
+    return getWeightUnitLabel(
+        unit
+    );
 }
 
 export function formatBodyWeightInputValue(
@@ -93,7 +91,7 @@ export function formatBodyWeightInputValue(
     unit: BodyWeightDisplayUnit
 ): string {
     const value =
-        convertKilogramsToDisplayWeight(
+        weightForInput(
             weightKg,
             unit
         );
@@ -111,7 +109,9 @@ export function toLocalDateTimeInputValue(
     const date =
         value instanceof Date
             ? value
-            : new Date(value);
+            : new Date(
+                value
+            );
 
     if (
         Number.isNaN(
@@ -126,7 +126,8 @@ export function toLocalDateTimeInputValue(
 
     const month =
         padNumber(
-            date.getMonth() + 1
+            date.getMonth() +
+            1
         );
 
     const day =
@@ -154,13 +155,16 @@ export function localDateTimeInputToUtc(
     value: string
 ): string | null {
     if (
-        value.trim().length === 0
+        value.trim().length ===
+        0
     ) {
         return null;
     }
 
     const date =
-        new Date(value);
+        new Date(
+            value
+        );
 
     if (
         Number.isNaN(
@@ -179,7 +183,8 @@ function formatNumber(
     return new Intl.NumberFormat(
         undefined,
         {
-            maximumFractionDigits: 2,
+            maximumFractionDigits:
+                2,
         }
     ).format(value);
 }

@@ -12,25 +12,42 @@ const METERS_PER_KILOMETER =
 const METERS_PER_MILE =
     1609.344;
 
+const KILOMETERS_PER_MILE =
+    METERS_PER_MILE /
+    METERS_PER_KILOMETER;
+
 export function kilogramsToPounds(
     kilograms: number
 ): number {
-    return kilograms * POUNDS_PER_KILOGRAM;
+    return (
+        kilograms *
+        POUNDS_PER_KILOGRAM
+    );
 }
 
 export function poundsToKilograms(
     pounds: number
 ): number {
-    return pounds / POUNDS_PER_KILOGRAM;
+    return (
+        pounds /
+        POUNDS_PER_KILOGRAM
+    );
 }
 
 export function weightFromKilograms(
     weightKg: number,
     unit: WeightUnit
 ): number {
-    return unit === 'Pounds'
-        ? kilogramsToPounds(weightKg)
-        : weightKg;
+    if (
+        unit ===
+        'Pounds'
+    ) {
+        return kilogramsToPounds(
+            weightKg
+        );
+    }
+
+    return weightKg;
 }
 
 export function weightToKilograms(
@@ -38,11 +55,17 @@ export function weightToKilograms(
     unit: WeightUnit
 ): number {
     const kilograms =
-        unit === 'Pounds'
-            ? poundsToKilograms(weight)
+        unit ===
+            'Pounds'
+            ? poundsToKilograms(
+                weight
+            )
             : weight;
 
-    return roundTo(kilograms, 6);
+    return roundTo(
+        kilograms,
+        6
+    );
 }
 
 export function weightForInput(
@@ -61,7 +84,8 @@ export function weightForInput(
 export function formatWeight(
     weightKg: number,
     unit: WeightUnit,
-    maximumFractionDigits = 2
+    maximumFractionDigits =
+        2
 ): string {
     const value =
         weightFromKilograms(
@@ -69,21 +93,22 @@ export function formatWeight(
             unit
         );
 
-    const formatted =
-        new Intl.NumberFormat(
-            undefined,
-            {
-                maximumFractionDigits,
-            }
-        ).format(value);
-
-    return `${formatted} ${getWeightUnitLabel(unit)}`;
+    return (
+        `${formatNumber(
+            value,
+            maximumFractionDigits
+        )} ` +
+        getWeightUnitLabel(
+            unit
+        )
+    );
 }
 
 export function getWeightUnitLabel(
     unit: WeightUnit
 ): string {
-    return unit === 'Pounds'
+    return unit ===
+        'Pounds'
         ? 'lb'
         : 'kg';
 }
@@ -92,11 +117,20 @@ export function distanceFromMeters(
     distanceMeters: number,
     unit: DistanceUnit
 ): number {
-    return unit === 'Miles'
-        ? distanceMeters /
-        METERS_PER_MILE
-        : distanceMeters /
-        METERS_PER_KILOMETER;
+    if (
+        unit ===
+        'Miles'
+    ) {
+        return (
+            distanceMeters /
+            METERS_PER_MILE
+        );
+    }
+
+    return (
+        distanceMeters /
+        METERS_PER_KILOMETER
+    );
 }
 
 export function distanceToMeters(
@@ -104,7 +138,8 @@ export function distanceToMeters(
     unit: DistanceUnit
 ): number {
     const meters =
-        unit === 'Miles'
+        unit ===
+            'Miles'
             ? distance *
             METERS_PER_MILE
             : distance *
@@ -119,7 +154,8 @@ export function distanceToMeters(
 export function formatDistance(
     distanceMeters: number,
     unit: DistanceUnit,
-    maximumFractionDigits = 2
+    maximumFractionDigits =
+        2
 ): string {
     const value =
         distanceFromMeters(
@@ -127,34 +163,145 @@ export function formatDistance(
             unit
         );
 
-    const formatted =
-        new Intl.NumberFormat(
-            undefined,
-            {
-                maximumFractionDigits,
-            }
-        ).format(value);
-
-    return `${formatted} ${getDistanceUnitLabel(unit)}`;
+    return (
+        `${formatNumber(
+            value,
+            maximumFractionDigits
+        )} ` +
+        getDistanceUnitLabel(
+            unit
+        )
+    );
 }
 
 export function getDistanceUnitLabel(
     unit: DistanceUnit
 ): string {
-    return unit === 'Miles'
+    return unit ===
+        'Miles'
         ? 'mi'
         : 'km';
 }
 
+export function strengthVolumeFromKilograms(
+    volumeLoadKg: number,
+    unit: WeightUnit
+): number {
+    return weightFromKilograms(
+        volumeLoadKg,
+        unit
+    );
+}
+
 export function formatStrengthVolume(
-    volumeKg: number,
+    volumeLoadKg: number,
     unit: WeightUnit,
-    maximumFractionDigits = 0
+    maximumFractionDigits =
+        0
 ): string {
-    return formatWeight(
-        volumeKg,
-        unit,
-        maximumFractionDigits
+    const value =
+        strengthVolumeFromKilograms(
+            volumeLoadKg,
+            unit
+        );
+
+    return (
+        `${formatNumber(
+            value,
+            maximumFractionDigits
+        )} ` +
+        `${getWeightUnitLabel(
+            unit
+        )}·reps`
+    );
+}
+
+export function paceFromSecondsPerKilometer(
+    secondsPerKilometer: number,
+    unit: DistanceUnit
+): number {
+    if (
+        unit ===
+        'Miles'
+    ) {
+        return (
+            secondsPerKilometer *
+            KILOMETERS_PER_MILE
+        );
+    }
+
+    return secondsPerKilometer;
+}
+
+export function formatPace(
+    secondsPerKilometer: number,
+    unit: DistanceUnit
+): string {
+    const convertedSeconds =
+        paceFromSecondsPerKilometer(
+            secondsPerKilometer,
+            unit
+        );
+
+    return (
+        `${formatPaceTime(
+            convertedSeconds
+        )} ` +
+        getPaceUnitLabel(
+            unit
+        )
+    );
+}
+
+export function getPaceUnitLabel(
+    unit: DistanceUnit
+): string {
+    return unit ===
+        'Miles'
+        ? '/mi'
+        : '/km';
+}
+
+function formatPaceTime(
+    seconds: number
+): string {
+    const roundedSeconds =
+        Math.round(
+            seconds
+        );
+
+    const minutes =
+        Math.floor(
+            roundedSeconds /
+            60
+        );
+
+    const remainingSeconds =
+        roundedSeconds %
+        60;
+
+    return (
+        `${minutes}:` +
+        remainingSeconds
+            .toString()
+            .padStart(
+                2,
+                '0'
+            )
+    );
+}
+
+function formatNumber(
+    value: number,
+    maximumFractionDigits: number
+): string {
+    return new Intl.NumberFormat(
+        undefined,
+        {
+            maximumFractionDigits,
+        }
+    ).format(
+        value
     );
 }
 
@@ -163,7 +310,8 @@ function roundTo(
     decimalPlaces: number
 ): number {
     const multiplier =
-        10 ** decimalPlaces;
+        10 **
+        decimalPlaces;
 
     return (
         Math.round(

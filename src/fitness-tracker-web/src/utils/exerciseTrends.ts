@@ -1,4 +1,9 @@
 import type {
+    DistanceUnit,
+    WeightUnit,
+} from '../types/auth';
+
+import type {
     ExerciseTrackingType,
 } from '../types/exercise';
 
@@ -7,6 +12,20 @@ import type {
     ExerciseHistorySet,
     ExerciseHistoryWorkout,
 } from '../types/progress';
+
+import {
+    distanceFromMeters,
+    formatDistance,
+    formatPace,
+    formatStrengthVolume,
+    formatWeight,
+    getDistanceUnitLabel,
+    getPaceUnitLabel,
+    getWeightUnitLabel,
+    paceFromSecondsPerKilometer,
+    strengthVolumeFromKilograms,
+    weightFromKilograms,
+} from './units';
 
 export type ExerciseTrendMetric =
     | 'HeaviestWeight'
@@ -24,10 +43,8 @@ export interface ExerciseTrendPoint {
     workoutId: string;
     workoutName: string;
     achievedAtUtc: string;
-
     setNumber: number;
     setType: ExerciseHistorySet['setType'];
-
     value: number;
 }
 
@@ -36,13 +53,10 @@ export interface ExerciseTrendSeries {
     label: string;
     unit: string;
     direction: ExerciseTrendDirection;
-
     points: ExerciseTrendPoint[];
-
     earliestPoint: ExerciseTrendPoint;
     latestPoint: ExerciseTrendPoint;
     bestPoint: ExerciseTrendPoint;
-
     absoluteChange: number;
     percentageChange: number | null;
 }
@@ -126,12 +140,22 @@ export function getExerciseTrendMetricLabel(
 }
 
 export function getExerciseTrendMetricUnit(
-    metric: ExerciseTrendMetric
+    metric: ExerciseTrendMetric,
+    weightUnit: WeightUnit = 'Kilograms',
+    distanceUnit: DistanceUnit = 'Kilometers'
 ): string {
     switch (metric) {
         case 'HeaviestWeight':
+            return getWeightUnitLabel(
+                weightUnit
+            );
+
         case 'HighestSetVolume':
-            return 'kg';
+            return (
+                `${getWeightUnitLabel(
+                    weightUnit
+                )}·reps`
+            );
 
         case 'MostReps':
             return 'reps';
@@ -140,10 +164,16 @@ export function getExerciseTrendMetricUnit(
             return 'time';
 
         case 'LongestDistance':
-            return 'distance';
+            return getDistanceUnitLabel(
+                distanceUnit
+            );
 
         case 'FastestPace':
-            return 'min/km';
+            return (
+                `min${getPaceUnitLabel(
+                    distanceUnit
+                )}`
+            );
 
         default:
             return '';
@@ -160,7 +190,9 @@ export function getExerciseTrendDirection(
 
 export function buildExerciseTrendSeries(
     history: ExerciseHistoryResponse,
-    metric: ExerciseTrendMetric
+    metric: ExerciseTrendMetric,
+    weightUnit: WeightUnit = 'Kilograms',
+    distanceUnit: DistanceUnit = 'Kilometers'
 ): ExerciseTrendSeries | null {
     const availableMetrics =
         getAvailableExerciseTrendMetrics(
@@ -209,9 +241,7 @@ export function buildExerciseTrendSeries(
                     )
             );
 
-    if (
-        points.length === 0
-    ) {
+    if (points.length === 0) {
         return null;
     }
 
@@ -253,25 +283,21 @@ export function buildExerciseTrendSeries(
 
     return {
         metric,
-
         label:
             getExerciseTrendMetricLabel(
                 metric
             ),
-
         unit:
             getExerciseTrendMetricUnit(
-                metric
+                metric,
+                weightUnit,
+                distanceUnit
             ),
-
         direction,
-
         points,
-
         earliestPoint,
         latestPoint,
         bestPoint,
-
         absoluteChange,
         percentageChange,
     };
@@ -279,14 +305,16 @@ export function buildExerciseTrendSeries(
 
 export function formatExerciseTrendValue(
     metric: ExerciseTrendMetric,
-    value: number
+    value: number,
+    weightUnit: WeightUnit = 'Kilograms',
+    distanceUnit: DistanceUnit = 'Kilometers'
 ): string {
     switch (metric) {
         case 'HeaviestWeight':
-            return (
-                `${formatNumber(
-                    value
-                )} kg`
+            return formatWeight(
+                value,
+                weightUnit,
+                2
             );
 
         case 'MostReps':
@@ -297,10 +325,10 @@ export function formatExerciseTrendValue(
             );
 
         case 'HighestSetVolume':
-            return (
-                `${formatNumber(
-                    value
-                )} kg`
+            return formatStrengthVolume(
+                value,
+                weightUnit,
+                2
             );
 
         case 'LongestDuration':
@@ -310,12 +338,15 @@ export function formatExerciseTrendValue(
 
         case 'LongestDistance':
             return formatDistance(
-                value
+                value,
+                distanceUnit,
+                2
             );
 
         case 'FastestPace':
             return formatPace(
-                value
+                value,
+                distanceUnit
             );
 
         default:
@@ -327,14 +358,30 @@ export function formatExerciseTrendValue(
 
 export function formatExerciseTrendAxisValue(
     metric: ExerciseTrendMetric,
-    value: number
+    value: number,
+    weightUnit: WeightUnit = 'Kilograms',
+    distanceUnit: DistanceUnit = 'Kilometers'
 ): string {
     switch (metric) {
         case 'HeaviestWeight':
-        case 'HighestSetVolume':
+            return formatNumber(
+                weightFromKilograms(
+                    value,
+                    weightUnit
+                )
+            );
+
         case 'MostReps':
             return formatNumber(
                 value
+            );
+
+        case 'HighestSetVolume':
+            return formatNumber(
+                strengthVolumeFromKilograms(
+                    value,
+                    weightUnit
+                )
             );
 
         case 'LongestDuration':
@@ -343,13 +390,19 @@ export function formatExerciseTrendAxisValue(
             );
 
         case 'LongestDistance':
-            return formatDistance(
-                value
+            return formatNumber(
+                distanceFromMeters(
+                    value,
+                    distanceUnit
+                )
             );
 
         case 'FastestPace':
-            return formatPaceCompact(
-                value
+            return formatCompactPace(
+                paceFromSecondsPerKilometer(
+                    value,
+                    distanceUnit
+                )
             );
 
         default:
@@ -361,7 +414,9 @@ export function formatExerciseTrendAxisValue(
 
 export function formatExerciseTrendChange(
     metric: ExerciseTrendMetric,
-    value: number
+    value: number,
+    weightUnit: WeightUnit = 'Kilograms',
+    distanceUnit: DistanceUnit = 'Kilometers'
 ): string {
     const prefix =
         value > 0
@@ -375,12 +430,17 @@ export function formatExerciseTrendChange(
 
     switch (metric) {
         case 'HeaviestWeight':
-        case 'HighestSetVolume':
             return (
                 `${prefix}` +
                 `${formatNumber(
-                    absoluteValue
-                )} kg`
+                    weightFromKilograms(
+                        absoluteValue,
+                        weightUnit
+                    )
+                )} ` +
+                getWeightUnitLabel(
+                    weightUnit
+                )
             );
 
         case 'MostReps':
@@ -389,6 +449,20 @@ export function formatExerciseTrendChange(
                 `${formatNumber(
                     absoluteValue
                 )} reps`
+            );
+
+        case 'HighestSetVolume':
+            return (
+                `${prefix}` +
+                `${formatNumber(
+                    strengthVolumeFromKilograms(
+                        absoluteValue,
+                        weightUnit
+                    )
+                )} ` +
+                `${getWeightUnitLabel(
+                    weightUnit
+                )}·reps`
             );
 
         case 'LongestDuration':
@@ -403,7 +477,9 @@ export function formatExerciseTrendChange(
             return (
                 `${prefix}` +
                 formatDistance(
-                    absoluteValue
+                    absoluteValue,
+                    distanceUnit,
+                    2
                 )
             );
 
@@ -411,7 +487,8 @@ export function formatExerciseTrendChange(
             return (
                 `${prefix}` +
                 formatPace(
-                    absoluteValue
+                    absoluteValue,
+                    distanceUnit
                 )
             );
 
@@ -444,20 +521,15 @@ function getSessionMetricPoint(
     return {
         workoutId:
             entry.workoutId,
-
         workoutName:
             entry.workoutName,
-
         achievedAtUtc:
             entry.endedAtUtc ??
             entry.startedAtUtc,
-
         setNumber:
             result.set.setNumber,
-
         setType:
             result.set.setType,
-
         value:
             result.value,
     };
@@ -483,7 +555,9 @@ function getBestSessionMetric(
 
         if (
             value === null ||
-            !Number.isFinite(value)
+            !Number.isFinite(
+                value
+            )
         ) {
             continue;
         }
@@ -623,27 +697,6 @@ function getTimestamp(
         : 0;
 }
 
-function formatDistance(
-    distanceMeters: number
-): string {
-    if (
-        distanceMeters >= 1000
-    ) {
-        return (
-            `${formatNumber(
-                distanceMeters /
-                1000
-            )} km`
-        );
-    }
-
-    return (
-        `${formatNumber(
-            distanceMeters
-        )} m`
-    );
-}
-
 function formatDuration(
     durationSeconds: number
 ): string {
@@ -663,7 +716,8 @@ function formatDuration(
             (
                 roundedSeconds %
                 3600
-            ) / 60
+            ) /
+            60
         );
 
     const seconds =
@@ -671,31 +725,37 @@ function formatDuration(
         60;
 
     if (hours > 0) {
-        return [
+        const parts = [
             `${hours}h`,
+        ];
 
-            minutes > 0
-                ? `${minutes}m`
-                : null,
+        if (minutes > 0) {
+            parts.push(
+                `${minutes}m`
+            );
+        }
 
-            seconds > 0
-                ? `${seconds}s`
-                : null,
-        ]
-            .filter(Boolean)
-            .join(' ');
+        if (seconds > 0) {
+            parts.push(
+                `${seconds}s`
+            );
+        }
+
+        return parts.join(' ');
     }
 
     if (minutes > 0) {
-        return [
+        const parts = [
             `${minutes}m`,
+        ];
 
-            seconds > 0
-                ? `${seconds}s`
-                : null,
-        ]
-            .filter(Boolean)
-            .join(' ');
+        if (seconds > 0) {
+            parts.push(
+                `${seconds}s`
+            );
+        }
+
+        return parts.join(' ');
     }
 
     return `${seconds}s`;
@@ -720,7 +780,8 @@ function formatCompactTime(
             (
                 roundedSeconds %
                 3600
-            ) / 60
+            ) /
+            60
         );
 
     const seconds =
@@ -735,37 +796,33 @@ function formatCompactTime(
                 .padStart(
                     2,
                     '0'
-                )}`
+                )}:` +
+            seconds
+                .toString()
+                .padStart(
+                    2,
+                    '0'
+                )
         );
     }
 
     return (
         `${minutes}:` +
-        `${seconds
+        seconds
             .toString()
             .padStart(
                 2,
                 '0'
-            )}`
+            )
     );
 }
 
-function formatPace(
-    secondsPerKilometre: number
-): string {
-    return (
-        `${formatPaceCompact(
-            secondsPerKilometre
-        )} /km`
-    );
-}
-
-function formatPaceCompact(
-    secondsPerKilometre: number
+function formatCompactPace(
+    seconds: number
 ): string {
     const roundedSeconds =
         Math.round(
-            secondsPerKilometre
+            seconds
         );
 
     const minutes =
@@ -774,18 +831,18 @@ function formatPaceCompact(
             60
         );
 
-    const seconds =
+    const remainingSeconds =
         roundedSeconds %
         60;
 
     return (
         `${minutes}:` +
-        `${seconds
+        remainingSeconds
             .toString()
             .padStart(
                 2,
                 '0'
-            )}`
+            )
     );
 }
 
@@ -795,7 +852,8 @@ function formatNumber(
     return new Intl.NumberFormat(
         undefined,
         {
-            maximumFractionDigits: 2,
+            maximumFractionDigits:
+                2,
         }
     ).format(value);
 }

@@ -1,19 +1,26 @@
-import {
-    Link,
-} from 'react-router-dom';
+﻿import { createElement } from 'react';
+import { Link } from 'react-router-dom';
+
+import { useAuth } from '../../contexts/AuthContext';
 
 import type {
-    ExerciseTrackingType,
-} from '../../types/exercise';
+    DistanceUnit,
+    WeightUnit,
+} from '../../types/auth';
+
+import type { ExerciseTrackingType } from '../../types/exercise';
 
 import type {
     ExerciseHistorySet,
     ExerciseHistoryWorkout,
 } from '../../types/progress';
 
+import { formatDateTime } from '../../utils/dateTime';
+
 import {
-    formatDateTime,
-} from '../../utils/dateTime';
+    formatDistance,
+    formatWeight,
+} from '../../utils/units';
 
 interface ExerciseHistoryWorkoutCardProps {
     entry: ExerciseHistoryWorkout;
@@ -24,184 +31,264 @@ function ExerciseHistoryWorkoutCard({
     entry,
     trackingType,
 }: ExerciseHistoryWorkoutCardProps) {
-    return (
-        <article className="exercise-history-workout">
-            <header className="exercise-history-workout__header">
-                <div>
-                    <div className="exercise-history-workout__badges">
-                        <span className="workout-status workout-status--completed">
-                            Completed
-                        </span>
+    const { user } = useAuth();
 
-                        <span className="workout-type-badge">
-                            {entry.workoutType}
-                        </span>
-                    </div>
+    const weightUnit: WeightUnit =
+        user?.preferredWeightUnit ?? 'Kilograms';
 
-                    <h3>
-                        {entry.workoutName}
-                    </h3>
+    const distanceUnit: DistanceUnit =
+        user?.preferredDistanceUnit ?? 'Kilometers';
 
-                    <p className="exercise-history-workout__date">
-                        {entry.endedAtUtc
-                            ? formatDateTime(
-                                entry.endedAtUtc
-                            )
-                            : formatDateTime(
-                                entry.startedAtUtc
-                            )}
-                    </p>
-                </div>
-
-                <Link
-                    to={`/workouts/${entry.workoutId}`}
-                    className="exercise-history-workout__link"
-                >
-                    View Workout
-                </Link>
-            </header>
-
-            {entry.exerciseNotes && (
-                <div className="exercise-history-workout__notes">
-                    <span>
-                        Exercise Notes
-                    </span>
-
-                    <p>
-                        {entry.exerciseNotes}
-                    </p>
-                </div>
-            )}
-
-            <div className="exercise-history-workout__sets-header">
-                <h4>
-                    Recorded Sets
-                </h4>
-
-                <span>
-                    {entry.sets.length === 1
-                        ? '1 set'
-                        : `${entry.sets.length} sets`}
-                </span>
-            </div>
-
-            <div className="exercise-history-set-list">
-                {entry.sets.map(
-                    (set) => (
-                        <div
-                            key={set.id}
-                            className="exercise-history-set"
-                        >
-                            <div className="exercise-history-set__number">
-                                <strong>
-                                    Set {set.setNumber}
-                                </strong>
-
-                                <span className="workout-set-type-badge">
-                                    {set.setType}
-                                </span>
-                            </div>
-
-                            <div className="exercise-history-set__performance">
-                                {formatSetSummary(
-                                    trackingType,
-                                    set
-                                )}
-                            </div>
-
-                            <div className="exercise-history-set__meta">
-                                {set.rpe !== null && (
-                                    <span>
-                                        RPE {set.rpe}
-                                    </span>
-                                )}
-                            </div>
-
-                            {set.notes && (
-                                <p className="exercise-history-set__notes">
-                                    {set.notes}
-                                </p>
-                            )}
-                        </div>
+    const setElements = entry.sets.map((set) =>
+        createElement(
+            'div',
+            {
+                key: set.id,
+                className: 'exercise-history-set',
+            },
+            createElement(
+                'div',
+                {
+                    className: 'exercise-history-set__number',
+                },
+                createElement(
+                    'strong',
+                    null,
+                    `Set ${set.setNumber}`
+                ),
+                createElement(
+                    'span',
+                    {
+                        className: 'workout-set-type-badge',
+                    },
+                    set.setType
+                )
+            ),
+            createElement(
+                'div',
+                {
+                    className: 'exercise-history-set__performance',
+                },
+                formatSetSummary(
+                    trackingType,
+                    set,
+                    weightUnit,
+                    distanceUnit
+                )
+            ),
+            createElement(
+                'div',
+                {
+                    className: 'exercise-history-set__meta',
+                },
+                set.rpe !== null
+                    ? createElement(
+                        'span',
+                        null,
+                        `RPE ${set.rpe}`
                     )
-                )}
-            </div>
-        </article>
+                    : null
+            ),
+            set.notes
+                ? createElement(
+                    'p',
+                    {
+                        className: 'exercise-history-set__notes',
+                    },
+                    set.notes
+                )
+                : null
+        )
+    );
+
+    return createElement(
+        'article',
+        {
+            className: 'exercise-history-workout',
+        },
+
+        createElement(
+            'header',
+            {
+                className: 'exercise-history-workout__header',
+            },
+
+            createElement(
+                'div',
+                null,
+
+                createElement(
+                    'div',
+                    {
+                        className:
+                            'exercise-history-workout__badges',
+                    },
+
+                    createElement(
+                        'span',
+                        {
+                            className:
+                                'workout-status workout-status--completed',
+                        },
+                        'Completed'
+                    ),
+
+                    createElement(
+                        'span',
+                        {
+                            className: 'workout-type-badge',
+                        },
+                        entry.workoutType
+                    )
+                ),
+
+                createElement(
+                    'h3',
+                    null,
+                    entry.workoutName
+                ),
+
+                createElement(
+                    'p',
+                    {
+                        className:
+                            'exercise-history-workout__date',
+                    },
+                    formatDateTime(
+                        entry.endedAtUtc ??
+                        entry.startedAtUtc
+                    )
+                )
+            ),
+
+            createElement(
+                Link,
+                {
+                    to: `/workouts/${entry.workoutId}`,
+                    className:
+                        'exercise-history-workout__link',
+                },
+                'View Workout'
+            )
+        ),
+
+        entry.exerciseNotes
+            ? createElement(
+                'div',
+                {
+                    className:
+                        'exercise-history-workout__notes',
+                },
+
+                createElement(
+                    'span',
+                    null,
+                    'Exercise Notes'
+                ),
+
+                createElement(
+                    'p',
+                    null,
+                    entry.exerciseNotes
+                )
+            )
+            : null,
+
+        createElement(
+            'div',
+            {
+                className:
+                    'exercise-history-workout__sets-header',
+            },
+
+            createElement(
+                'h4',
+                null,
+                'Recorded Sets'
+            ),
+
+            createElement(
+                'span',
+                null,
+                entry.sets.length === 1
+                    ? '1 set'
+                    : `${entry.sets.length} sets`
+            )
+        ),
+
+        createElement(
+            'div',
+            {
+                className:
+                    'exercise-history-set-list',
+            },
+            ...setElements
+        )
     );
 }
 
 function formatSetSummary(
     trackingType: ExerciseTrackingType,
-    set: ExerciseHistorySet
+    set: ExerciseHistorySet,
+    weightUnit: WeightUnit,
+    distanceUnit: DistanceUnit
 ): string {
     switch (trackingType) {
-        case 'WeightAndReps':
-            return (
-                `${formatNumber(
-                    set.weightKg
-                )} kg × ` +
-                `${set.reps ?? '—'}`
-            );
+        case 'WeightAndReps': {
+            const weightText =
+                set.weightKg !== null
+                    ? formatWeight(
+                        set.weightKg,
+                        weightUnit,
+                        2
+                    )
+                    : '—';
+
+            const repsText =
+                set.reps !== null
+                    ? String(set.reps)
+                    : '—';
+
+            return `${weightText} × ${repsText}`;
+        }
 
         case 'RepsOnly':
-            return (
-                set.reps !== null
-                    ? `${set.reps} reps`
-                    : '—'
-            );
+            return set.reps !== null
+                ? `${set.reps} reps`
+                : '—';
 
         case 'Duration':
             return formatDuration(
                 set.durationSeconds
             );
 
-        case 'DistanceAndDuration':
-            return (
-                `${formatDistance(
-                    set.distanceMeters
-                )} · ` +
-                `${formatDuration(
+        case 'DistanceAndDuration': {
+            const distanceText =
+                set.distanceMeters !== null
+                    ? formatDistance(
+                        set.distanceMeters,
+                        distanceUnit,
+                        2
+                    )
+                    : '—';
+
+            const durationText =
+                formatDuration(
                     set.durationSeconds
-                )}`
-            );
+                );
+
+            return `${distanceText} · ${durationText}`;
+        }
 
         default:
             return 'Recorded performance';
     }
 }
 
-function formatDistance(
-    distanceMeters: number | null
-): string {
-    if (
-        distanceMeters === null
-    ) {
-        return '—';
-    }
-
-    if (
-        distanceMeters >= 1000
-    ) {
-        return (
-            `${formatNumber(
-                distanceMeters / 1000
-            )} km`
-        );
-    }
-
-    return (
-        `${formatNumber(
-            distanceMeters
-        )} m`
-    );
-}
-
 function formatDuration(
     durationSeconds: number | null
 ): string {
-    if (
-        durationSeconds === null
-    ) {
+    if (durationSeconds === null) {
         return '—';
     }
 
@@ -212,61 +299,37 @@ function formatDuration(
 
     const minutes =
         Math.floor(
-            (
-                durationSeconds %
-                3600
-            ) / 60
+            (durationSeconds % 3600) / 60
         );
 
     const seconds =
         durationSeconds % 60;
 
     if (hours > 0) {
-        return [
-            `${hours}h`,
+        const parts = [`${hours}h`];
 
-            minutes > 0
-                ? `${minutes}m`
-                : null,
+        if (minutes > 0) {
+            parts.push(`${minutes}m`);
+        }
 
-            seconds > 0
-                ? `${seconds}s`
-                : null,
-        ]
-            .filter(Boolean)
-            .join(' ');
+        if (seconds > 0) {
+            parts.push(`${seconds}s`);
+        }
+
+        return parts.join(' ');
     }
 
     if (minutes > 0) {
-        return [
-            `${minutes}m`,
+        const parts = [`${minutes}m`];
 
-            seconds > 0
-                ? `${seconds}s`
-                : null,
-        ]
-            .filter(Boolean)
-            .join(' ');
+        if (seconds > 0) {
+            parts.push(`${seconds}s`);
+        }
+
+        return parts.join(' ');
     }
 
     return `${seconds}s`;
-}
-
-function formatNumber(
-    value: number | null
-): string {
-    if (
-        value === null
-    ) {
-        return '—';
-    }
-
-    return new Intl.NumberFormat(
-        undefined,
-        {
-            maximumFractionDigits: 2,
-        }
-    ).format(value);
 }
 
 export default ExerciseHistoryWorkoutCard;

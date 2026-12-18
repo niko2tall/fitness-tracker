@@ -1,10 +1,16 @@
 import {
+    createElement,
     useMemo,
 } from 'react';
 
-import {
-    Link,
-} from 'react-router-dom';
+import { Link } from 'react-router-dom';
+
+import { useAuth } from '../../contexts/AuthContext';
+
+import type {
+    DistanceUnit,
+    WeightUnit,
+} from '../../types/auth';
 
 import type {
     ExerciseHistoryResponse,
@@ -25,128 +31,221 @@ interface ExercisePersonalRecordsProps {
 function ExercisePersonalRecords({
     history,
 }: ExercisePersonalRecordsProps) {
+    const { user } =
+        useAuth();
+
+    const weightUnit: WeightUnit =
+        user?.preferredWeightUnit ??
+        'Kilograms';
+
+    const distanceUnit: DistanceUnit =
+        user?.preferredDistanceUnit ??
+        'Kilometers';
+
     const records =
         useMemo(
             () =>
                 calculateExercisePersonalRecords(
-                    history
+                    history,
+                    weightUnit,
+                    distanceUnit
                 ),
-            [history]
+            [
+                history,
+                weightUnit,
+                distanceUnit,
+            ]
         );
 
-    if (
-        records.length === 0
-    ) {
+    if (records.length === 0) {
         return null;
     }
 
-    return (
-        <section
-            className="exercise-pr-section"
-            aria-labelledby="exercise-pr-title"
-        >
-            <header className="workout-section__header">
-                <div>
-                    <p className="workout-section__eyebrow">
-                        Personal Records
-                    </p>
+    const recordCards =
+        records.map(
+            (record) =>
+                createElement(
+                    'article',
+                    {
+                        key:
+                            record.kind,
+                        className:
+                            'exercise-pr-card',
+                    },
 
-                    <h2 id="exercise-pr-title">
-                        Current Records
-                    </h2>
-                </div>
+                    createElement(
+                        'p',
+                        {
+                            className:
+                                'exercise-pr-card__label',
+                        },
+                        record.label
+                    ),
 
-                <span className="workout-section__count">
-                    {records.length}
-                </span>
-            </header>
+                    createElement(
+                        'strong',
+                        {
+                            className:
+                                'exercise-pr-card__value',
+                        },
+                        record.displayValue
+                    ),
 
-            <p className="exercise-pr-section__description">
-                Records are calculated from
-                finalized Sets in completed
-                Workouts.
-            </p>
+                    record.detail
+                        ? createElement(
+                            'p',
+                            {
+                                className:
+                                    'exercise-pr-card__detail',
+                            },
+                            record.detail
+                        )
+                        : null,
 
-            <div className="exercise-pr-grid">
-                {records.map(
-                    (record) => (
-                        <article
-                            key={
-                                record.kind
-                            }
-                            className="exercise-pr-card"
-                        >
-                            <p className="exercise-pr-card__label">
-                                {record.label}
-                            </p>
+                    createElement(
+                        'dl',
+                        {
+                            className:
+                                'exercise-pr-card__source',
+                        },
 
-                            <strong className="exercise-pr-card__value">
-                                {
-                                    record.displayValue
-                                }
-                            </strong>
+                        createElement(
+                            'div',
+                            null,
 
-                            {record.detail && (
-                                <p className="exercise-pr-card__detail">
-                                    {record.detail}
-                                </p>
-                            )}
+                            createElement(
+                                'dt',
+                                null,
+                                'Workout'
+                            ),
 
-                            <dl className="exercise-pr-card__source">
-                                <div>
-                                    <dt>
-                                        Workout
-                                    </dt>
+                            createElement(
+                                'dd',
+                                null,
+                                record.workoutName
+                            )
+                        ),
 
-                                    <dd>
-                                        {
-                                            record.workoutName
-                                        }
-                                    </dd>
-                                </div>
+                        createElement(
+                            'div',
+                            null,
 
-                                <div>
-                                    <dt>
-                                        Achieved
-                                    </dt>
+                            createElement(
+                                'dt',
+                                null,
+                                'Achieved'
+                            ),
 
-                                    <dd>
-                                        {formatDateTime(
-                                            record
-                                                .achievedAtUtc
-                                        )}
-                                    </dd>
-                                </div>
+                            createElement(
+                                'dd',
+                                null,
+                                formatDateTime(
+                                    record.achievedAtUtc
+                                )
+                            )
+                        ),
 
-                                <div>
-                                    <dt>
-                                        Set
-                                    </dt>
+                        createElement(
+                            'div',
+                            null,
 
-                                    <dd>
-                                        Set{' '}
-                                        {
-                                            record.setNumber
-                                        }
-                                        {' · '}
-                                        {
-                                            record.setType
-                                        }
-                                    </dd>
-                                </div>
-                            </dl>
+                            createElement(
+                                'dt',
+                                null,
+                                'Set'
+                            ),
 
-                            <Link
-                                to={`/workouts/${record.workoutId}`}
-                                className="exercise-pr-card__link"
-                            >
-                                View Source Workout
-                            </Link>
-                        </article>
+                            createElement(
+                                'dd',
+                                null,
+                                `Set ${record.setNumber} · ${record.setType}`
+                            )
+                        )
+                    ),
+
+                    createElement(
+                        Link,
+                        {
+                            to:
+                                `/workouts/${record.workoutId}`,
+
+                            className:
+                                'exercise-pr-card__link',
+                        },
+                        'View Source Workout'
                     )
-                )}
-            </div>
-        </section>
+                )
+        );
+
+    return createElement(
+        'section',
+        {
+            className:
+                'exercise-pr-section',
+
+            'aria-labelledby':
+                'exercise-pr-title',
+        },
+
+        createElement(
+            'header',
+            {
+                className:
+                    'workout-section__header',
+            },
+
+            createElement(
+                'div',
+                null,
+
+                createElement(
+                    'p',
+                    {
+                        className:
+                            'workout-section__eyebrow',
+                    },
+                    'Personal Records'
+                ),
+
+                createElement(
+                    'h2',
+                    {
+                        id:
+                            'exercise-pr-title',
+                    },
+                    'Current Records'
+                )
+            ),
+
+            createElement(
+                'span',
+                {
+                    className:
+                        'workout-section__count',
+                },
+                String(
+                    records.length
+                )
+            )
+        ),
+
+        createElement(
+            'p',
+            {
+                className:
+                    'exercise-pr-section__description',
+            },
+            'Records are calculated from finalized Sets in completed Workouts.'
+        ),
+
+        createElement(
+            'div',
+            {
+                className:
+                    'exercise-pr-grid',
+            },
+            ...recordCards
+        )
     );
 }
 

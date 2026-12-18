@@ -5,6 +5,15 @@ import type {
     StrengthVolumeWorkout,
 } from '../types/strengthVolume';
 
+import type {
+    WeightUnit,
+} from '../types/auth';
+
+import {
+    formatStrengthVolume,
+    strengthVolumeFromKilograms,
+} from './units';
+
 const weeklyBucketCount = 8;
 const monthlyBucketCount = 6;
 
@@ -174,24 +183,29 @@ export function buildStrengthVolumeAnalytics(
 }
 
 export function formatVolumeLoad(
-    value: number
+    value: number,
+    weightUnit: WeightUnit = 'Kilograms'
 ): string {
     const normalized =
         Number.isFinite(value)
             ? value
             : 0;
 
-    return (
-        `${new Intl.NumberFormat(
-            undefined,
-            {
-                maximumFractionDigits:
-                    normalized < 1000
-                        ? 1
-                        : 0,
-            }
-        ).format(normalized)} ` +
-        'kg·reps'
+    const converted =
+        strengthVolumeFromKilograms(
+            normalized,
+            weightUnit
+        );
+
+    const maximumFractionDigits =
+        converted < 1000
+            ? 1
+            : 0;
+
+    return formatStrengthVolume(
+        normalized,
+        weightUnit,
+        maximumFractionDigits
     );
 }
 

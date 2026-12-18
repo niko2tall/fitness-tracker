@@ -1,12 +1,19 @@
 import {
+    createElement,
     useEffect,
     useMemo,
     useState,
 } from 'react';
 
+import { useAuth } from '../../contexts/AuthContext';
+
 import {
     getCardioSummary,
 } from '../../services/api';
+
+import type {
+    DistanceUnit,
+} from '../../types/auth';
 
 import type {
     CardioSummaryBucket,
@@ -20,25 +27,41 @@ import type {
 
 import {
     buildCardioSummaryAnalytics,
-    formatAveragePace,
     formatCardioDuration,
-    formatDistance,
 } from '../../utils/cardioSummary';
+
+import {
+    formatDistance,
+    formatPace,
+} from '../../utils/units';
 
 import '../../styles/cardioSummary.css';
 
 interface CardioSummaryPanelProps {
-    view:
-    ProgressAggregateView;
-
-    now:
-    Date;
+    view: ProgressAggregateView;
+    now: Date;
 }
+
+interface CardioBarProps {
+    bucket: CardioSummaryBucket;
+    metric: CardioSummaryMetric;
+    maximumValue: number;
+    distanceUnit: DistanceUnit;
+}
+
+const h = createElement;
 
 function CardioSummaryPanel({
     view,
     now,
 }: CardioSummaryPanelProps) {
+    const { user } =
+        useAuth();
+
+    const distanceUnit: DistanceUnit =
+        user?.preferredDistanceUnit ??
+        'Kilometers';
+
     const [
         response,
         setResponse,
@@ -51,9 +74,9 @@ function CardioSummaryPanel({
         metric,
         setMetric,
     ] =
-        useState<
-            CardioSummaryMetric
-        >('Distance');
+        useState<CardioSummaryMetric>(
+            'Distance'
+        );
 
     const [
         isLoading,
@@ -110,11 +133,12 @@ function CardioSummaryPanel({
                 );
             } finally {
                 if (
-                    !controller
-                        .signal
+                    !controller.signal
                         .aborted
                 ) {
-                    setIsLoading(false);
+                    setIsLoading(
+                        false
+                    );
                 }
             }
         }
@@ -178,492 +202,711 @@ function CardioSummaryPanel({
         );
     }
 
-    return (
-        <section
-            id="cardio-progress"
-            className="cardio-summary"
-            aria-labelledby="cardio-summary-title"
-        >
-            <header className="cardio-summary__header">
-                <div>
-                    <p className="progress-hub-card__eyebrow">
-                        Cardio Training
-                    </p>
+    const sessionCount =
+        !isLoading &&
+            !error &&
+            response
+            ? h(
+                'span',
+                {
+                    className:
+                        'cardio-summary__session-count',
+                },
+                `${response.workouts.length} cardio ${response.workouts.length ===
+                    1
+                    ? 'session'
+                    : 'sessions'
+                }`
+            )
+            : null;
 
-                    <h2 id="cardio-summary-title">
-                        Cardio Progress
-                    </h2>
+    const header =
+        h(
+            'header',
+            {
+                className:
+                    'cardio-summary__header',
+            },
 
-                    <p>
-                        Review completed cardio
-                        distance, duration,
-                        session frequency,
-                        average pace, and
-                        longest-distance sessions.
-                    </p>
-                </div>
+            h(
+                'div',
+                null,
 
-                {!isLoading &&
-                    !error &&
-                    response && (
-                        <span className="cardio-summary__session-count">
-                            {
-                                response
-                                    .workouts
-                                    .length
-                            }{' '}
-                            cardio{' '}
-                            {response
-                                .workouts
-                                .length === 1
-                                ? 'session'
-                                : 'sessions'}
-                        </span>
-                    )}
-            </header>
+                h(
+                    'p',
+                    {
+                        className:
+                            'progress-hub-card__eyebrow',
+                    },
+                    'Cardio Training'
+                ),
 
-            {isLoading && (
-                <div
-                    className="cardio-summary__state"
-                    aria-live="polite"
-                >
-                    <strong>
-                        Loading cardio progress...
-                    </strong>
+                h(
+                    'h2',
+                    {
+                        id:
+                            'cardio-summary-title',
+                    },
+                    'Cardio Progress'
+                ),
 
-                    <span>
-                        Reviewing completed cardio
-                        training history.
-                    </span>
-                </div>
-            )}
+                h(
+                    'p',
+                    null,
+                    'Review completed cardio distance, duration, session frequency, average pace, and longest-distance sessions.'
+                )
+            ),
 
-            {!isLoading &&
-                error && (
-                    <div
-                        className="cardio-summary__state cardio-summary__state--error"
-                        role="alert"
-                    >
-                        <strong>
-                            Cardio progress couldn't
-                            be loaded
-                        </strong>
+            sessionCount
+        );
 
-                        <span>
-                            {error}
-                        </span>
+    const loadingState =
+        isLoading
+            ? h(
+                'div',
+                {
+                    className:
+                        'cardio-summary__state',
 
-                        <button
-                            type="button"
-                            className="progress-hub-secondary-action"
-                            onClick={
-                                handleRetry
-                            }
-                        >
-                            Try Again
-                        </button>
-                    </div>
-                )}
+                    'aria-live':
+                        'polite',
+                },
 
-            {!isLoading &&
-                !error &&
-                response &&
-                response.workouts
-                    .length === 0 && (
-                    <div className="cardio-summary__empty">
-                        <strong>
-                            No completed cardio
-                            training yet
-                        </strong>
+                h(
+                    'strong',
+                    null,
+                    'Loading cardio progress...'
+                ),
 
-                        <p>
-                            Complete a Workout with
-                            a Cardio Exercise to
-                            begin building cardio
-                            progress analytics.
-                        </p>
-                    </div>
-                )}
+                h(
+                    'span',
+                    null,
+                    'Reviewing completed cardio training history.'
+                )
+            )
+            : null;
 
-            {!isLoading &&
-                !error &&
-                response &&
-                response.workouts
-                    .length > 0 && (
-                    <>
-                        <div className="cardio-summary-cards">
-                            <article className="cardio-summary-card">
-                                <span>
-                                    This Week Distance
-                                </span>
+    const errorState =
+        !isLoading &&
+            error
+            ? h(
+                'div',
+                {
+                    className:
+                        'cardio-summary__state cardio-summary__state--error',
 
-                                <strong>
-                                    {formatDistance(
-                                        analytics
-                                            .currentWeekDistanceMeters
-                                    )}
-                                </strong>
+                    role:
+                        'alert',
+                },
 
-                                <small>
-                                    Completed cardio
-                                </small>
-                            </article>
+                h(
+                    'strong',
+                    null,
+                    "Cardio progress couldn't be loaded"
+                ),
 
-                            <article className="cardio-summary-card">
-                                <span>
-                                    This Month Distance
-                                </span>
+                h(
+                    'span',
+                    null,
+                    error
+                ),
 
-                                <strong>
-                                    {formatDistance(
-                                        analytics
-                                            .currentMonthDistanceMeters
-                                    )}
-                                </strong>
+                h(
+                    'button',
+                    {
+                        type:
+                            'button',
 
-                                <small>
-                                    Completed cardio
-                                </small>
-                            </article>
+                        className:
+                            'progress-hub-secondary-action',
 
-                            <article className="cardio-summary-card">
-                                <span>
-                                    This Month Duration
-                                </span>
+                        onClick:
+                            handleRetry,
+                    },
+                    'Try Again'
+                )
+            )
+            : null;
 
-                                <strong>
-                                    {formatCardioDuration(
-                                        analytics
-                                            .currentMonthDurationSeconds
-                                    )}
-                                </strong>
+    const emptyState =
+        !isLoading &&
+            !error &&
+            response &&
+            response.workouts.length ===
+            0
+            ? h(
+                'div',
+                {
+                    className:
+                        'cardio-summary__empty',
+                },
 
-                                <small>
-                                    Total cardio time
-                                </small>
-                            </article>
+                h(
+                    'strong',
+                    null,
+                    'No completed cardio training yet'
+                ),
 
-                            <article className="cardio-summary-card">
-                                <span>
-                                    Cardio Sessions
-                                </span>
+                h(
+                    'p',
+                    null,
+                    'Complete a Workout with a Cardio Exercise to begin building cardio progress analytics.'
+                )
+            )
+            : null;
 
-                                <strong>
-                                    {
-                                        analytics
-                                            .currentMonthSessionCount
-                                    }
-                                </strong>
+    const content =
+        !isLoading &&
+            !error &&
+            response &&
+            response.workouts.length >
+            0
+            ? createCardioContent(
+                view,
+                metric,
+                setMetric,
+                analytics,
+                selectedBuckets,
+                selectedMaximum,
+                selectedTotal,
+                distanceUnit
+            )
+            : null;
 
-                                <small>
-                                    This month
-                                </small>
-                            </article>
+    return h(
+        'section',
+        {
+            id:
+                'cardio-progress',
 
-                            <article className="cardio-summary-card">
-                                <span>
-                                    Average Pace
-                                </span>
+            className:
+                'cardio-summary',
 
-                                <strong>
-                                    {formatAveragePace(
-                                        analytics
-                                            .currentMonthAveragePaceSecondsPerKilometer
-                                    )}
-                                </strong>
+            'aria-labelledby':
+                'cardio-summary-title',
+        },
 
-                                <small>
-                                    Distance-bearing
-                                    cardio this month
-                                </small>
-                            </article>
+        header,
 
-                            <article className="cardio-summary-card">
-                                <span>
-                                    Longest Session
-                                </span>
+        loadingState,
 
-                                <strong>
-                                    {analytics
-                                        .longestDistanceSession
-                                        ? formatDistance(
-                                            analytics
-                                                .longestDistanceSession
-                                                .distanceMeters
-                                        )
-                                        : '—'}
-                                </strong>
+        errorState,
 
-                                <small>
-                                    {analytics
-                                        .longestDistanceSession
-                                        ?.workoutName ??
-                                        'No distance history'}
-                                </small>
-                            </article>
-                        </div>
+        emptyState,
 
-                        <div className="cardio-summary-chart-shell">
-                            <div className="cardio-summary-chart__header">
-                                <div>
-                                    <strong>
-                                        {metric ===
-                                            'Distance'
-                                            ? 'Cardio Distance'
-                                            : 'Cardio Duration'}
-                                    </strong>
-
-                                    <span>
-                                        {view ===
-                                            'Weeks'
-                                            ? 'Last 8 weeks'
-                                            : 'Last 6 months'}
-                                    </span>
-                                </div>
-
-                                <div className="cardio-summary-chart__controls">
-                                    <div
-                                        className="cardio-summary-toggle"
-                                        role="group"
-                                        aria-label="Cardio metric"
-                                    >
-                                        <button
-                                            type="button"
-                                            className={
-                                                metric ===
-                                                    'Distance'
-                                                    ? 'cardio-summary-toggle__button cardio-summary-toggle__button--active'
-                                                    : 'cardio-summary-toggle__button'
-                                            }
-                                            aria-pressed={
-                                                metric ===
-                                                'Distance'
-                                            }
-                                            onClick={() =>
-                                                setMetric(
-                                                    'Distance'
-                                                )
-                                            }
-                                        >
-                                            Distance
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            className={
-                                                metric ===
-                                                    'Duration'
-                                                    ? 'cardio-summary-toggle__button cardio-summary-toggle__button--active'
-                                                    : 'cardio-summary-toggle__button'
-                                            }
-                                            aria-pressed={
-                                                metric ===
-                                                'Duration'
-                                            }
-                                            onClick={() =>
-                                                setMetric(
-                                                    'Duration'
-                                                )
-                                            }
-                                        >
-                                            Duration
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {selectedTotal >
-                                0 ? (
-                                <div className="cardio-summary-chart-scroll">
-                                    <div
-                                        className="cardio-summary-chart"
-                                        style={{
-                                            gridTemplateColumns:
-                                                `repeat(${selectedBuckets.length}, minmax(64px, 1fr))`,
-                                        }}
-                                        role="img"
-                                        aria-label={
-                                            `${metric} across ` +
-                                            `${view ===
-                                                'Weeks'
-                                                ? 'the last eight weeks'
-                                                : 'the last six months'
-                                            }`
-                                        }
-                                    >
-                                        {selectedBuckets.map(
-                                            (
-                                                bucket
-                                            ) => (
-                                                <CardioBar
-                                                    key={
-                                                        bucket.key
-                                                    }
-                                                    bucket={
-                                                        bucket
-                                                    }
-                                                    metric={
-                                                        metric
-                                                    }
-                                                    maximumValue={
-                                                        selectedMaximum
-                                                    }
-                                                />
-                                            )
-                                        )}
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="cardio-summary-chart__empty">
-                                    <strong>
-                                        No {metric.toLowerCase()}
-                                        {' '}data in this
-                                        period
-                                    </strong>
-
-                                    <span>
-                                        Try the other metric
-                                        or shared Progress
-                                        period.
-                                    </span>
-                                </div>
-                            )}
-
-                            <p className="cardio-summary-chart__hint">
-                                {view ===
-                                    'Weeks'
-                                    ? 'Weeks start Monday. The current week is a partial period.'
-                                    : 'The current month is a partial period.'}
-                            </p>
-                        </div>
-
-                        <details className="cardio-summary-data">
-                            <summary>
-                                View cardio data
-                            </summary>
-
-                            <div className="cardio-summary-table-scroll">
-                                <table className="cardio-summary-table">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">
-                                                Period
-                                            </th>
-
-                                            <th scope="col">
-                                                Distance
-                                            </th>
-
-                                            <th scope="col">
-                                                Duration
-                                            </th>
-
-                                            <th scope="col">
-                                                Sessions
-                                            </th>
-
-                                            <th scope="col">
-                                                Avg Pace
-                                            </th>
-
-                                            <th scope="col">
-                                                Longest Session
-                                            </th>
-                                        </tr>
-                                    </thead>
-
-                                    <tbody>
-                                        {selectedBuckets.map(
-                                            (
-                                                bucket
-                                            ) => (
-                                                <tr
-                                                    key={
-                                                        `table-${bucket.key}`
-                                                    }
-                                                >
-                                                    <td>
-                                                        {
-                                                            bucket.label
-                                                        }
-                                                    </td>
-
-                                                    <td>
-                                                        {formatDistance(
-                                                            bucket
-                                                                .distanceMeters
-                                                        )}
-                                                    </td>
-
-                                                    <td>
-                                                        {formatCardioDuration(
-                                                            bucket
-                                                                .durationSeconds
-                                                        )}
-                                                    </td>
-
-                                                    <td>
-                                                        {
-                                                            bucket
-                                                                .sessionCount
-                                                        }
-                                                    </td>
-
-                                                    <td>
-                                                        {formatAveragePace(
-                                                            bucket
-                                                                .averagePaceSecondsPerKilometer
-                                                        )}
-                                                    </td>
-
-                                                    <td>
-                                                        {bucket
-                                                            .longestSessionName
-                                                            ? (
-                                                                <>
-                                                                    {
-                                                                        bucket
-                                                                            .longestSessionName
-                                                                    }
-
-                                                                    {' — '}
-
-                                                                    {formatDistance(
-                                                                        bucket
-                                                                            .longestSessionDistanceMeters
-                                                                    )}
-                                                                </>
-                                                            )
-                                                            : '—'}
-                                                    </td>
-                                                </tr>
-                                            )
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </details>
-                    </>
-                )}
-        </section>
+        content
     );
 }
 
-interface CardioBarProps {
-    bucket:
-    CardioSummaryBucket;
+function createCardioContent(
+    view: ProgressAggregateView,
+    metric: CardioSummaryMetric,
+    setMetric: (
+        value:
+            CardioSummaryMetric
+    ) => void,
+    analytics: ReturnType<
+        typeof buildCardioSummaryAnalytics
+    >,
+    selectedBuckets:
+        CardioSummaryBucket[],
+    selectedMaximum: number,
+    selectedTotal: number,
+    distanceUnit: DistanceUnit
+) {
+    const cards =
+        h(
+            'div',
+            {
+                className:
+                    'cardio-summary-cards',
+            },
 
-    metric:
-    CardioSummaryMetric;
+            createSummaryCard(
+                'This Week Distance',
+                formatDistance(
+                    analytics
+                        .currentWeekDistanceMeters,
+                    distanceUnit,
+                    2
+                ),
+                'Completed cardio'
+            ),
 
-    maximumValue:
-    number;
+            createSummaryCard(
+                'This Month Distance',
+                formatDistance(
+                    analytics
+                        .currentMonthDistanceMeters,
+                    distanceUnit,
+                    2
+                ),
+                'Completed cardio'
+            ),
+
+            createSummaryCard(
+                'This Month Duration',
+                formatCardioDuration(
+                    analytics
+                        .currentMonthDurationSeconds
+                ),
+                'Total cardio time'
+            ),
+
+            createSummaryCard(
+                'Cardio Sessions',
+                String(
+                    analytics
+                        .currentMonthSessionCount
+                ),
+                'This month'
+            ),
+
+            createSummaryCard(
+                'Average Pace',
+                formatAveragePace(
+                    analytics
+                        .currentMonthAveragePaceSecondsPerKilometer,
+                    distanceUnit
+                ),
+                'Distance-bearing cardio this month'
+            ),
+
+            createSummaryCard(
+                'Longest Session',
+                analytics
+                    .longestDistanceSession
+                    ? formatDistance(
+                        analytics
+                            .longestDistanceSession
+                            .distanceMeters,
+                        distanceUnit,
+                        2
+                    )
+                    : '—',
+                analytics
+                    .longestDistanceSession
+                    ?.workoutName ??
+                'No distance history'
+            )
+        );
+
+    const metricControls =
+        h(
+            'div',
+            {
+                className:
+                    'cardio-summary-toggle',
+
+                role:
+                    'group',
+
+                'aria-label':
+                    'Cardio metric',
+            },
+
+            h(
+                'button',
+                {
+                    type:
+                        'button',
+
+                    className:
+                        metric ===
+                            'Distance'
+                            ? 'cardio-summary-toggle__button cardio-summary-toggle__button--active'
+                            : 'cardio-summary-toggle__button',
+
+                    'aria-pressed':
+                        metric ===
+                        'Distance',
+
+                    onClick:
+                        () =>
+                            setMetric(
+                                'Distance'
+                            ),
+                },
+                'Distance'
+            ),
+
+            h(
+                'button',
+                {
+                    type:
+                        'button',
+
+                    className:
+                        metric ===
+                            'Duration'
+                            ? 'cardio-summary-toggle__button cardio-summary-toggle__button--active'
+                            : 'cardio-summary-toggle__button',
+
+                    'aria-pressed':
+                        metric ===
+                        'Duration',
+
+                    onClick:
+                        () =>
+                            setMetric(
+                                'Duration'
+                            ),
+                },
+                'Duration'
+            )
+        );
+
+    const chartBars =
+        selectedBuckets.map(
+            (bucket) =>
+                h(
+                    CardioBar,
+                    {
+                        key:
+                            bucket.key,
+
+                        bucket,
+
+                        metric,
+
+                        maximumValue:
+                            selectedMaximum,
+
+                        distanceUnit,
+                    }
+                )
+        );
+
+    const chartBody =
+        selectedTotal > 0
+            ? h(
+                'div',
+                {
+                    className:
+                        'cardio-summary-chart-scroll',
+                },
+
+                h(
+                    'div',
+                    {
+                        className:
+                            'cardio-summary-chart',
+
+                        style: {
+                            gridTemplateColumns:
+                                `repeat(${selectedBuckets.length}, minmax(64px, 1fr))`,
+                        },
+
+                        role:
+                            'img',
+
+                        'aria-label':
+                            `${metric} across ${view ===
+                                'Weeks'
+                                ? 'the last eight weeks'
+                                : 'the last six months'
+                            }`,
+                    },
+
+                    ...chartBars
+                )
+            )
+            : h(
+                'div',
+                {
+                    className:
+                        'cardio-summary-chart__empty',
+                },
+
+                h(
+                    'strong',
+                    null,
+                    `No ${metric.toLowerCase()} data in this period`
+                ),
+
+                h(
+                    'span',
+                    null,
+                    'Try the other metric or shared Progress period.'
+                )
+            );
+
+    const chart =
+        h(
+            'div',
+            {
+                className:
+                    'cardio-summary-chart-shell',
+            },
+
+            h(
+                'div',
+                {
+                    className:
+                        'cardio-summary-chart__header',
+                },
+
+                h(
+                    'div',
+                    null,
+
+                    h(
+                        'strong',
+                        null,
+                        metric ===
+                            'Distance'
+                            ? 'Cardio Distance'
+                            : 'Cardio Duration'
+                    ),
+
+                    h(
+                        'span',
+                        null,
+                        view ===
+                            'Weeks'
+                            ? 'Last 8 weeks'
+                            : 'Last 6 months'
+                    )
+                ),
+
+                h(
+                    'div',
+                    {
+                        className:
+                            'cardio-summary-chart__controls',
+                    },
+                    metricControls
+                )
+            ),
+
+            chartBody,
+
+            h(
+                'p',
+                {
+                    className:
+                        'cardio-summary-chart__hint',
+                },
+                view === 'Weeks'
+                    ? 'Weeks start Monday. The current week is a partial period.'
+                    : 'The current month is a partial period.'
+            )
+        );
+
+    const tableRows =
+        selectedBuckets.map(
+            (bucket) =>
+                createCardioTableRow(
+                    bucket,
+                    distanceUnit
+                )
+        );
+
+    const table =
+        h(
+            'details',
+            {
+                className:
+                    'cardio-summary-data',
+            },
+
+            h(
+                'summary',
+                null,
+                'View cardio data'
+            ),
+
+            h(
+                'div',
+                {
+                    className:
+                        'cardio-summary-table-scroll',
+                },
+
+                h(
+                    'table',
+                    {
+                        className:
+                            'cardio-summary-table',
+                    },
+
+                    h(
+                        'thead',
+                        null,
+
+                        h(
+                            'tr',
+                            null,
+
+                            createTableHeader(
+                                'Period'
+                            ),
+
+                            createTableHeader(
+                                'Distance'
+                            ),
+
+                            createTableHeader(
+                                'Duration'
+                            ),
+
+                            createTableHeader(
+                                'Sessions'
+                            ),
+
+                            createTableHeader(
+                                'Avg Pace'
+                            ),
+
+                            createTableHeader(
+                                'Longest Session'
+                            )
+                        )
+                    ),
+
+                    h(
+                        'tbody',
+                        null,
+                        ...tableRows
+                    )
+                )
+            )
+        );
+
+    return h(
+        'div',
+        null,
+
+        cards,
+
+        chart,
+
+        table
+    );
+}
+
+function createSummaryCard(
+    label: string,
+    value: string,
+    detail: string
+) {
+    return h(
+        'article',
+        {
+            className:
+                'cardio-summary-card',
+        },
+
+        h(
+            'span',
+            null,
+            label
+        ),
+
+        h(
+            'strong',
+            null,
+            value
+        ),
+
+        h(
+            'small',
+            null,
+            detail
+        )
+    );
+}
+
+function createTableHeader(
+    label: string
+) {
+    return h(
+        'th',
+        {
+            scope:
+                'col',
+        },
+        label
+    );
+}
+
+function createCardioTableRow(
+    bucket: CardioSummaryBucket,
+    distanceUnit: DistanceUnit
+) {
+    const longestSession =
+        bucket.longestSessionName
+            ? (
+                `${bucket.longestSessionName} — ` +
+                formatDistance(
+                    bucket
+                        .longestSessionDistanceMeters,
+                    distanceUnit,
+                    2
+                )
+            )
+            : '—';
+
+    return h(
+        'tr',
+        {
+            key:
+                `table-${bucket.key}`,
+        },
+
+        h(
+            'td',
+            null,
+            bucket.label
+        ),
+
+        h(
+            'td',
+            null,
+            formatDistance(
+                bucket.distanceMeters,
+                distanceUnit,
+                2
+            )
+        ),
+
+        h(
+            'td',
+            null,
+            formatCardioDuration(
+                bucket.durationSeconds
+            )
+        ),
+
+        h(
+            'td',
+            null,
+            bucket.sessionCount
+        ),
+
+        h(
+            'td',
+            null,
+            formatAveragePace(
+                bucket
+                    .averagePaceSecondsPerKilometer,
+                distanceUnit
+            )
+        ),
+
+        h(
+            'td',
+            null,
+            longestSession
+        )
+    );
 }
 
 function CardioBar({
     bucket,
     metric,
     maximumValue,
+    distanceUnit,
 }: CardioBarProps) {
     const value =
         getMetricValue(
@@ -677,52 +920,92 @@ function CardioBar({
             maximumValue
         ) * 100;
 
-    return (
-        <div className="cardio-summary-bar-column">
-            <div className="cardio-summary-bar-area">
-                <span className="cardio-summary-bar__count">
-                    {metric ===
-                        'Distance'
-                        ? formatCompactDistance(
-                            value
-                        )
-                        : formatCardioDuration(
-                            value
-                        )}
-                </span>
+    const displayValue =
+        metric ===
+            'Distance'
+            ? formatDistance(
+                value,
+                distanceUnit,
+                1
+            )
+            : formatCardioDuration(
+                value
+            );
 
-                {value > 0 ? (
-                    <div
-                        className="cardio-summary-bar"
-                        style={{
-                            height:
-                                `${heightPercentage}%`,
+    const bar =
+        value > 0
+            ? h(
+                'div',
+                {
+                    className:
+                        'cardio-summary-bar',
 
-                            minHeight:
-                                '8px',
-                        }}
-                        aria-hidden="true"
-                    />
-                ) : (
-                    <div
-                        className="cardio-summary-bar__zero"
-                        aria-hidden="true"
-                    />
-                )}
-            </div>
+                    style: {
+                        height:
+                            `${heightPercentage}%`,
 
-            <span className="cardio-summary-bar__label">
-                {bucket.shortLabel}
-            </span>
-        </div>
+                        minHeight:
+                            '8px',
+                    },
+
+                    'aria-hidden':
+                        true,
+                }
+            )
+            : h(
+                'div',
+                {
+                    className:
+                        'cardio-summary-bar__zero',
+
+                    'aria-hidden':
+                        true,
+                }
+            );
+
+    return h(
+        'div',
+        {
+            className:
+                'cardio-summary-bar-column',
+
+            'aria-label':
+                `${bucket.label}: ${displayValue}`,
+        },
+
+        h(
+            'div',
+            {
+                className:
+                    'cardio-summary-bar-area',
+            },
+
+            h(
+                'span',
+                {
+                    className:
+                        'cardio-summary-bar__count',
+                },
+                displayValue
+            ),
+
+            bar
+        ),
+
+        h(
+            'span',
+            {
+                className:
+                    'cardio-summary-bar__label',
+            },
+            bucket.shortLabel
+        )
     );
 }
 
 function getMetricValue(
-    bucket:
-        CardioSummaryBucket,
-    metric:
-        CardioSummaryMetric
+    bucket: CardioSummaryBucket,
+    metric: CardioSummaryMetric
 ): number {
     return metric ===
         'Distance'
@@ -730,20 +1013,26 @@ function getMetricValue(
         : bucket.durationSeconds;
 }
 
-function formatCompactDistance(
-    meters: number
+function formatAveragePace(
+    secondsPerKilometer:
+        number | null,
+    distanceUnit: DistanceUnit
 ): string {
-    const kilometers =
-        meters /
-        1000;
+    if (
+        secondsPerKilometer ===
+        null ||
+        !Number.isFinite(
+            secondsPerKilometer
+        ) ||
+        secondsPerKilometer <=
+        0
+    ) {
+        return '—';
+    }
 
-    return (
-        `${new Intl.NumberFormat(
-            undefined,
-            {
-                maximumFractionDigits: 1,
-            }
-        ).format(kilometers)} km`
+    return formatPace(
+        secondsPerKilometer,
+        distanceUnit
     );
 }
 
@@ -753,8 +1042,9 @@ function getErrorMessage(
 ): string {
     return (
         error instanceof Error &&
-            error.message.trim().length >
-            0
+            error.message
+                .trim()
+                .length > 0
             ? error.message
             : fallback
     );

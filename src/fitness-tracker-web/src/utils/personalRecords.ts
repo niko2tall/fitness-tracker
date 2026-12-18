@@ -1,8 +1,20 @@
 import type {
+    DistanceUnit,
+    WeightUnit,
+} from '../types/auth';
+
+import type {
     ExerciseHistoryResponse,
     ExerciseHistorySet,
     ExerciseHistoryWorkout,
 } from '../types/progress';
+
+import {
+    formatDistance,
+    formatPace,
+    formatStrengthVolume,
+    formatWeight,
+} from './units';
 
 export type ExercisePersonalRecordKind =
     | 'HeaviestWeight'
@@ -18,11 +30,9 @@ export interface ExercisePersonalRecord {
     metricValue: number;
     displayValue: string;
     detail: string | null;
-
     workoutId: string;
     workoutName: string;
     achievedAtUtc: string;
-
     setNumber: number;
     setType: ExerciseHistorySet['setType'];
 }
@@ -38,7 +48,9 @@ interface MetricMatch {
 }
 
 export function calculateExercisePersonalRecords(
-    history: ExerciseHistoryResponse
+    history: ExerciseHistoryResponse,
+    weightUnit: WeightUnit,
+    distanceUnit: DistanceUnit
 ): ExercisePersonalRecord[] {
     const contexts =
         buildSetContexts(history);
@@ -50,7 +62,8 @@ export function calculateExercisePersonalRecords(
     switch (history.trackingType) {
         case 'WeightAndReps':
             return calculateWeightAndRepsRecords(
-                contexts
+                contexts,
+                weightUnit
             );
 
         case 'RepsOnly':
@@ -65,7 +78,8 @@ export function calculateExercisePersonalRecords(
 
         case 'DistanceAndDuration':
             return calculateDistanceAndDurationRecords(
-                contexts
+                contexts,
+                distanceUnit
             );
 
         default:
@@ -76,15 +90,10 @@ export function calculateExercisePersonalRecords(
 function buildSetContexts(
     history: ExerciseHistoryResponse
 ): SetContext[] {
-    const contexts:
-        SetContext[] = [];
+    const contexts: SetContext[] = [];
 
-    for (
-        const entry of history.entries
-    ) {
-        for (
-            const set of entry.sets
-        ) {
+    for (const entry of history.entries) {
+        for (const set of entry.sets) {
             contexts.push({
                 entry,
                 set,
@@ -96,10 +105,10 @@ function buildSetContexts(
 }
 
 function calculateWeightAndRepsRecords(
-    contexts: SetContext[]
+    contexts: SetContext[],
+    weightUnit: WeightUnit
 ): ExercisePersonalRecord[] {
-    const records:
-        ExercisePersonalRecord[] = [];
+    const records: ExercisePersonalRecord[] = [];
 
     const heaviestWeight =
         findMaximum(
@@ -114,11 +123,14 @@ function calculateWeightAndRepsRecords(
                 'HeaviestWeight',
                 'Heaviest Weight',
                 heaviestWeight,
-                `${formatNumber(
-                    heaviestWeight.value
-                )} kg`,
+                formatWeight(
+                    heaviestWeight.value,
+                    weightUnit,
+                    2
+                ),
                 formatWeightAndRepsDetail(
-                    heaviestWeight.context.set
+                    heaviestWeight.context.set,
+                    weightUnit
                 )
             )
         );
@@ -132,9 +144,6 @@ function calculateWeightAndRepsRecords(
         );
 
     if (mostReps) {
-        const set =
-            mostReps.context.set;
-
         records.push(
             createRecord(
                 'MostReps',
@@ -143,11 +152,10 @@ function calculateWeightAndRepsRecords(
                 `${formatNumber(
                     mostReps.value
                 )} reps`,
-                set.weightKg !== null
-                    ? `${formatNumber(
-                        set.weightKg
-                    )} kg × ${set.reps ?? '—'}`
-                    : null
+                formatWeightAndRepsDetail(
+                    mostReps.context.set,
+                    weightUnit
+                )
             )
         );
     }
@@ -176,13 +184,14 @@ function calculateWeightAndRepsRecords(
                 'HighestSetVolume',
                 'Highest Set Volume',
                 highestSetVolume,
-                `${formatNumber(
-                    highestSetVolume.value
-                )} kg`,
+                formatStrengthVolume(
+                    highestSetVolume.value,
+                    weightUnit,
+                    2
+                ),
                 formatWeightAndRepsDetail(
-                    highestSetVolume
-                        .context
-                        .set
+                    highestSetVolume.context.set,
+                    weightUnit
                 )
             )
         );
@@ -246,10 +255,10 @@ function calculateDurationRecords(
 }
 
 function calculateDistanceAndDurationRecords(
-    contexts: SetContext[]
+    contexts: SetContext[],
+    distanceUnit: DistanceUnit
 ): ExercisePersonalRecord[] {
-    const records:
-        ExercisePersonalRecord[] = [];
+    const records: ExercisePersonalRecord[] = [];
 
     const longestDistance =
         findMaximum(
@@ -265,12 +274,13 @@ function calculateDistanceAndDurationRecords(
                 'Longest Distance',
                 longestDistance,
                 formatDistance(
-                    longestDistance.value
+                    longestDistance.value,
+                    distanceUnit,
+                    2
                 ),
                 formatDistanceDurationDetail(
-                    longestDistance
-                        .context
-                        .set
+                    longestDistance.context.set,
+                    distanceUnit
                 )
             )
         );
@@ -293,9 +303,8 @@ function calculateDistanceAndDurationRecords(
                     longestDuration.value
                 ),
                 formatDistanceDurationDetail(
-                    longestDuration
-                        .context
-                        .set
+                    longestDuration.context.set,
+                    distanceUnit
                 )
             )
         );
@@ -314,13 +323,13 @@ function calculateDistanceAndDurationRecords(
                     return null;
                 }
 
-                const distanceKm =
+                const distanceKilometers =
                     set.distanceMeters /
                     1000;
 
                 return (
                     set.durationSeconds /
-                    distanceKm
+                    distanceKilometers
                 );
             }
         );
@@ -332,12 +341,12 @@ function calculateDistanceAndDurationRecords(
                 'Fastest Pace',
                 fastestPace,
                 formatPace(
-                    fastestPace.value
+                    fastestPace.value,
+                    distanceUnit
                 ),
                 formatDistanceDurationDetail(
-                    fastestPace
-                        .context
-                        .set
+                    fastestPace.context.set,
+                    distanceUnit
                 )
             )
         );
@@ -352,13 +361,9 @@ function findMaximum(
         context: SetContext
     ) => number | null
 ): MetricMatch | null {
-    let best:
-        MetricMatch | null =
-        null;
+    let best: MetricMatch | null = null;
 
-    for (
-        const context of contexts
-    ) {
+    for (const context of contexts) {
         const value =
             selector(context);
 
@@ -389,13 +394,9 @@ function findMinimum(
         context: SetContext
     ) => number | null
 ): MetricMatch | null {
-    let best:
-        MetricMatch | null =
-        null;
+    let best: MetricMatch | null = null;
 
-    for (
-        const context of contexts
-    ) {
+    for (const context of contexts) {
         const value =
             selector(context);
 
@@ -430,7 +431,8 @@ function createRecord(
     const {
         entry,
         set,
-    } = match.context;
+    } =
+        match.context;
 
     return {
         kind,
@@ -439,27 +441,23 @@ function createRecord(
             match.value,
         displayValue,
         detail,
-
         workoutId:
             entry.workoutId,
-
         workoutName:
             entry.workoutName,
-
         achievedAtUtc:
             entry.endedAtUtc ??
             entry.startedAtUtc,
-
         setNumber:
             set.setNumber,
-
         setType:
             set.setType,
     };
 }
 
 function formatWeightAndRepsDetail(
-    set: ExerciseHistorySet
+    set: ExerciseHistorySet,
+    weightUnit: WeightUnit
 ): string | null {
     if (
         set.weightKg === null ||
@@ -469,15 +467,17 @@ function formatWeightAndRepsDetail(
     }
 
     return (
-        `${formatNumber(
-            set.weightKg
-        )} kg × ` +
-        `${set.reps}`
+        `${formatWeight(
+            set.weightKg,
+            weightUnit,
+            2
+        )} × ${set.reps}`
     );
 }
 
 function formatDistanceDurationDetail(
-    set: ExerciseHistorySet
+    set: ExerciseHistorySet,
+    distanceUnit: DistanceUnit
 ): string | null {
     if (
         set.distanceMeters === null &&
@@ -486,15 +486,16 @@ function formatDistanceDurationDetail(
         return null;
     }
 
-    const values:
-        string[] = [];
+    const values: string[] = [];
 
     if (
         set.distanceMeters !== null
     ) {
         values.push(
             formatDistance(
-                set.distanceMeters
+                set.distanceMeters,
+                distanceUnit,
+                2
             )
         );
     }
@@ -510,27 +511,6 @@ function formatDistanceDurationDetail(
     }
 
     return values.join(' · ');
-}
-
-function formatDistance(
-    distanceMeters: number
-): string {
-    if (
-        distanceMeters >= 1000
-    ) {
-        return (
-            `${formatNumber(
-                distanceMeters /
-                1000
-            )} km`
-        );
-    }
-
-    return (
-        `${formatNumber(
-            distanceMeters
-        )} m`
-    );
 }
 
 function formatDuration(
@@ -552,55 +532,7 @@ function formatDuration(
             (
                 roundedSeconds %
                 3600
-            ) / 60
-        );
-
-    const seconds =
-        roundedSeconds %
-        60;
-
-    if (hours > 0) {
-        return [
-            `${hours}h`,
-
-            minutes > 0
-                ? `${minutes}m`
-                : null,
-
-            seconds > 0
-                ? `${seconds}s`
-                : null,
-        ]
-            .filter(Boolean)
-            .join(' ');
-    }
-
-    if (minutes > 0) {
-        return [
-            `${minutes}m`,
-
-            seconds > 0
-                ? `${seconds}s`
-                : null,
-        ]
-            .filter(Boolean)
-            .join(' ');
-    }
-
-    return `${seconds}s`;
-}
-
-function formatPace(
-    secondsPerKilometre: number
-): string {
-    const roundedSeconds =
-        Math.round(
-            secondsPerKilometre
-        );
-
-    const minutes =
-        Math.floor(
-            roundedSeconds /
+            ) /
             60
         );
 
@@ -608,15 +540,41 @@ function formatPace(
         roundedSeconds %
         60;
 
-    return (
-        `${minutes}:` +
-        `${seconds
-            .toString()
-            .padStart(
-                2,
-                '0'
-            )} /km`
-    );
+    if (hours > 0) {
+        const parts = [
+            `${hours}h`,
+        ];
+
+        if (minutes > 0) {
+            parts.push(
+                `${minutes}m`
+            );
+        }
+
+        if (seconds > 0) {
+            parts.push(
+                `${seconds}s`
+            );
+        }
+
+        return parts.join(' ');
+    }
+
+    if (minutes > 0) {
+        const parts = [
+            `${minutes}m`,
+        ];
+
+        if (seconds > 0) {
+            parts.push(
+                `${seconds}s`
+            );
+        }
+
+        return parts.join(' ');
+    }
+
+    return `${seconds}s`;
 }
 
 function formatNumber(
@@ -625,7 +583,8 @@ function formatNumber(
     return new Intl.NumberFormat(
         undefined,
         {
-            maximumFractionDigits: 2,
+            maximumFractionDigits:
+                2,
         }
     ).format(value);
 }

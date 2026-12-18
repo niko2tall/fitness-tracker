@@ -1,11 +1,12 @@
 import {
+    createElement,
     useMemo,
     useState,
 } from 'react';
 
-import {
-    Link,
-} from 'react-router-dom';
+import { Link } from 'react-router-dom';
+
+import { useAuth } from '../../contexts/AuthContext';
 
 import type {
     ExerciseHistoryResponse,
@@ -33,9 +34,21 @@ interface ChartPoint
     y: number;
 }
 
+const h = createElement;
+
 function ExercisePerformanceTrend({
     history,
 }: ExercisePerformanceTrendProps) {
+    const { user } = useAuth();
+
+    const weightUnit =
+        user?.preferredWeightUnit ??
+        'Kilograms';
+
+    const distanceUnit =
+        user?.preferredDistanceUnit ??
+        'Kilometers';
+
     const availableMetrics =
         useMemo(
             () =>
@@ -68,12 +81,16 @@ function ExercisePerformanceTrend({
                 selectedMetric
                     ? buildExerciseTrendSeries(
                         history,
-                        selectedMetric
+                        selectedMetric,
+                        weightUnit,
+                        distanceUnit
                     )
                     : null,
             [
                 history,
                 selectedMetric,
+                weightUnit,
+                distanceUnit,
             ]
         );
 
@@ -90,409 +107,606 @@ function ExercisePerformanceTrend({
             series.direction
         );
 
-    return (
-        <section
-            className="exercise-trend-section"
-            aria-labelledby="exercise-trend-title"
-        >
-            <header className="workout-section__header">
-                <div>
-                    <p className="workout-section__eyebrow">
-                        {getProgressEyebrow(
-                            history.trackingType
-                        )}
-                    </p>
-
-                    <h2 id="exercise-trend-title">
-                        Performance Trend
-                    </h2>
-                </div>
-
-                <span className="workout-section__count">
-                    {series.points.length}
-                </span>
-            </header>
-
-            <p className="exercise-trend-section__description">
-                Each point represents the best
-                finalized Set for the selected
-                metric in one completed Workout.
-            </p>
-
-            {availableMetrics.length >
-                1 && (
-                    <div
-                        className="exercise-trend-metric-selector"
-                        aria-label="Progress trend metric"
-                    >
-                        {availableMetrics.map(
-                            (metric) => (
-                                <button
-                                    key={metric}
-                                    type="button"
-                                    className={
-                                        selectedMetric ===
-                                            metric
-                                            ? 'exercise-trend-metric-button exercise-trend-metric-button--active'
-                                            : 'exercise-trend-metric-button'
-                                    }
-                                    aria-pressed={
-                                        selectedMetric ===
+    const metricSelector =
+        availableMetrics.length > 1
+            ? h(
+                'div',
+                {
+                    className:
+                        'exercise-trend-metric-selector',
+                    'aria-label':
+                        'Progress trend metric',
+                },
+                ...availableMetrics.map(
+                    (metric) =>
+                        h(
+                            'button',
+                            {
+                                key: metric,
+                                type: 'button',
+                                className:
+                                    selectedMetric ===
                                         metric
-                                    }
-                                    onClick={() =>
-                                        setRequestedMetric(
-                                            metric
-                                        )
-                                    }
-                                >
-                                    {getExerciseTrendMetricLabel(
+                                        ? 'exercise-trend-metric-button exercise-trend-metric-button--active'
+                                        : 'exercise-trend-metric-button',
+                                'aria-pressed':
+                                    selectedMetric ===
+                                    metric,
+                                onClick: () =>
+                                    setRequestedMetric(
                                         metric
-                                    )}
-                                </button>
+                                    ),
+                            },
+                            getExerciseTrendMetricLabel(
+                                metric
                             )
-                        )}
-                    </div>
-                )}
+                        )
+                )
+            )
+            : null;
 
-            <div className="exercise-trend-summary">
-                <article className="exercise-trend-summary-card">
-                    <span>
-                        Earliest
-                    </span>
+    const summary =
+        h(
+            'div',
+            {
+                className:
+                    'exercise-trend-summary',
+            },
 
-                    <strong>
-                        {formatExerciseTrendValue(
-                            series.metric,
-                            series
-                                .earliestPoint
-                                .value
-                        )}
-                    </strong>
+            createSummaryCard(
+                'Earliest',
+                formatExerciseTrendValue(
+                    series.metric,
+                    series.earliestPoint.value,
+                    weightUnit,
+                    distanceUnit
+                ),
+                formatShortDate(
+                    series.earliestPoint
+                        .achievedAtUtc
+                )
+            ),
 
-                    <small>
-                        {formatShortDate(
-                            series
-                                .earliestPoint
-                                .achievedAtUtc
-                        )}
-                    </small>
-                </article>
+            createSummaryCard(
+                'Latest',
+                formatExerciseTrendValue(
+                    series.metric,
+                    series.latestPoint.value,
+                    weightUnit,
+                    distanceUnit
+                ),
+                formatShortDate(
+                    series.latestPoint
+                        .achievedAtUtc
+                )
+            ),
 
-                <article className="exercise-trend-summary-card">
-                    <span>
-                        Latest
-                    </span>
+            createSummaryCard(
+                'Best',
+                formatExerciseTrendValue(
+                    series.metric,
+                    series.bestPoint.value,
+                    weightUnit,
+                    distanceUnit
+                ),
+                series.bestPoint.workoutName
+            ),
 
-                    <strong>
-                        {formatExerciseTrendValue(
-                            series.metric,
-                            series
-                                .latestPoint
-                                .value
-                        )}
-                    </strong>
+            createSummaryCard(
+                'Change',
+                formatExerciseTrendChange(
+                    series.metric,
+                    series.absoluteChange,
+                    weightUnit,
+                    distanceUnit
+                ),
+                formatPercentageChange(
+                    series.percentageChange,
+                    series.direction
+                )
+            )
+        );
 
-                    <small>
-                        {formatShortDate(
-                            series
-                                .latestPoint
-                                .achievedAtUtc
-                        )}
-                    </small>
-                </article>
+    const yTickElements =
+        chart.yTicks.map(
+            (
+                tick,
+                index
+            ) =>
+                h(
+                    'g',
+                    {
+                        key:
+                            `${tick.value}-${index}`,
+                    },
 
-                <article className="exercise-trend-summary-card">
-                    <span>
-                        Best
-                    </span>
-
-                    <strong>
-                        {formatExerciseTrendValue(
-                            series.metric,
-                            series
-                                .bestPoint
-                                .value
-                        )}
-                    </strong>
-
-                    <small>
+                    h(
+                        'line',
                         {
-                            series
-                                .bestPoint
-                                .workoutName
+                            className:
+                                'exercise-trend-chart__grid-line',
+                            x1:
+                                chart.plotLeft,
+                            y1:
+                                tick.y,
+                            x2:
+                                chart.plotRight,
+                            y2:
+                                tick.y,
                         }
-                    </small>
-                </article>
+                    ),
 
-                <article className="exercise-trend-summary-card">
-                    <span>
-                        Change
-                    </span>
-
-                    <strong>
-                        {formatExerciseTrendChange(
+                    h(
+                        'text',
+                        {
+                            className:
+                                'exercise-trend-chart__axis-label',
+                            x:
+                                chart.plotLeft -
+                                10,
+                            y:
+                                tick.y +
+                                4,
+                            textAnchor:
+                                'end',
+                        },
+                        formatExerciseTrendAxisValue(
                             series.metric,
-                            series.absoluteChange
-                        )}
-                    </strong>
+                            tick.value,
+                            weightUnit,
+                            distanceUnit
+                        )
+                    )
+                )
+        );
 
-                    <small>
-                        {formatPercentageChange(
-                            series.percentageChange,
-                            series.direction
-                        )}
-                    </small>
-                </article>
-            </div>
+    const pointElements =
+        chart.points.map(
+            (point) =>
+                h(
+                    'circle',
+                    {
+                        key:
+                            `${point.workoutId}-${point.setNumber}`,
+                        className:
+                            'exercise-trend-chart__point',
+                        cx:
+                            point.x,
+                        cy:
+                            point.y,
+                        r:
+                            5,
+                        tabIndex:
+                            0,
+                    },
 
-            <div className="exercise-trend-chart-shell">
-                <div className="exercise-trend-chart__header">
-                    <div>
-                        <strong>
-                            {series.label}
-                        </strong>
+                    h(
+                        'title',
+                        null,
+                        [
+                            point.workoutName,
 
-                        <span>
-                            {series.points.length === 1
-                                ? '1 completed session'
-                                : `${series.points.length} completed sessions`}
-                        </span>
-                    </div>
+                            formatShortDate(
+                                point.achievedAtUtc
+                            ),
 
-                    <span>
-                        {series.unit}
-                    </span>
-                </div>
+                            formatExerciseTrendValue(
+                                series.metric,
+                                point.value,
+                                weightUnit,
+                                distanceUnit
+                            ),
 
-                <div className="exercise-trend-chart-scroll">
-                    <svg
-                        className="exercise-trend-chart"
-                        viewBox="0 0 760 320"
-                        role="img"
-                        aria-label={`${series.label} progress chart for ${history.exerciseName}`}
-                    >
-                        {chart.yTicks.map(
-                            (
-                                tick,
-                                index
-                            ) => (
-                                <g
-                                    key={
-                                        `${tick.value}-${index}`
-                                    }
-                                >
-                                    <line
-                                        className="exercise-trend-chart__grid-line"
-                                        x1={
-                                            chart.plotLeft
-                                        }
-                                        y1={tick.y}
-                                        x2={
-                                            chart.plotRight
-                                        }
-                                        y2={tick.y}
-                                    />
+                            `Set ${point.setNumber} · ${point.setType}`,
+                        ].join(
+                            ' — '
+                        )
+                    )
+                )
+        );
 
-                                    <text
-                                        className="exercise-trend-chart__axis-label"
-                                        x={
-                                            chart.plotLeft -
-                                            10
-                                        }
-                                        y={
-                                            tick.y + 4
-                                        }
-                                        textAnchor="end"
-                                    >
-                                        {formatExerciseTrendAxisValue(
-                                            series.metric,
-                                            tick.value
-                                        )}
-                                    </text>
-                                </g>
-                            )
-                        )}
+    const chartElement =
+        h(
+            'div',
+            {
+                className:
+                    'exercise-trend-chart-shell',
+            },
 
-                        <line
-                            className="exercise-trend-chart__axis"
-                            x1={chart.plotLeft}
-                            y1={chart.plotBottom}
-                            x2={chart.plotRight}
-                            y2={chart.plotBottom}
-                        />
+            h(
+                'div',
+                {
+                    className:
+                        'exercise-trend-chart__header',
+                },
 
-                        <line
-                            className="exercise-trend-chart__axis"
-                            x1={chart.plotLeft}
-                            y1={chart.plotTop}
-                            x2={chart.plotLeft}
-                            y2={chart.plotBottom}
-                        />
+                h(
+                    'div',
+                    null,
 
-                        {chart.points.length >
-                            1 && (
-                                <polyline
-                                    className="exercise-trend-chart__line"
-                                    points={chart.points
+                    h(
+                        'strong',
+                        null,
+                        series.label
+                    ),
+
+                    h(
+                        'span',
+                        null,
+                        series.points.length ===
+                            1
+                            ? '1 completed session'
+                            : `${series.points.length} completed sessions`
+                    )
+                ),
+
+                h(
+                    'span',
+                    null,
+                    series.unit
+                )
+            ),
+
+            h(
+                'div',
+                {
+                    className:
+                        'exercise-trend-chart-scroll',
+                },
+
+                h(
+                    'svg',
+                    {
+                        className:
+                            'exercise-trend-chart',
+                        viewBox:
+                            '0 0 760 320',
+                        role:
+                            'img',
+                        'aria-label':
+                            `${series.label} progress chart for ${history.exerciseName}`,
+                    },
+
+                    ...yTickElements,
+
+                    h(
+                        'line',
+                        {
+                            className:
+                                'exercise-trend-chart__axis',
+                            x1:
+                                chart.plotLeft,
+                            y1:
+                                chart.plotBottom,
+                            x2:
+                                chart.plotRight,
+                            y2:
+                                chart.plotBottom,
+                        }
+                    ),
+
+                    h(
+                        'line',
+                        {
+                            className:
+                                'exercise-trend-chart__axis',
+                            x1:
+                                chart.plotLeft,
+                            y1:
+                                chart.plotTop,
+                            x2:
+                                chart.plotLeft,
+                            y2:
+                                chart.plotBottom,
+                        }
+                    ),
+
+                    chart.points.length > 1
+                        ? h(
+                            'polyline',
+                            {
+                                className:
+                                    'exercise-trend-chart__line',
+                                points:
+                                    chart.points
                                         .map(
-                                            (point) =>
+                                            (
+                                                point
+                                            ) =>
                                                 `${point.x},${point.y}`
                                         )
-                                        .join(' ')}
-                                />
-                            )}
+                                        .join(
+                                            ' '
+                                        ),
+                            }
+                        )
+                        : null,
 
-                        {chart.points.map(
-                            (point) => (
-                                <circle
-                                    key={
-                                        `${point.workoutId}-${point.setNumber}`
-                                    }
-                                    className="exercise-trend-chart__point"
-                                    cx={point.x}
-                                    cy={point.y}
-                                    r="5"
-                                    tabIndex={0}
-                                >
-                                    <title>
-                                        {[
-                                            point.workoutName,
+                    ...pointElements,
 
-                                            formatShortDate(
-                                                point
-                                                    .achievedAtUtc
-                                            ),
+                    chart.firstDate
+                        ? h(
+                            'text',
+                            {
+                                className:
+                                    'exercise-trend-chart__date-label',
+                                x:
+                                    chart.plotLeft,
+                                y:
+                                    302,
+                                textAnchor:
+                                    'start',
+                            },
+                            chart.firstDate
+                        )
+                        : null,
 
-                                            formatExerciseTrendValue(
-                                                series.metric,
-                                                point.value
-                                            ),
+                    chart.lastDate
+                        ? h(
+                            'text',
+                            {
+                                className:
+                                    'exercise-trend-chart__date-label',
+                                x:
+                                    chart.plotRight,
+                                y:
+                                    302,
+                                textAnchor:
+                                    'end',
+                            },
+                            chart.lastDate
+                        )
+                        : null
+                )
+            ),
 
-                                            `Set ${point.setNumber} · ${point.setType}`,
-                                        ].join(' — ')}
-                                    </title>
-                                </circle>
+            h(
+                'p',
+                {
+                    className:
+                        'exercise-trend-chart__hint',
+                },
+                'Hover over or focus on chart points to inspect the source session. The table below contains the same values.'
+            )
+        );
+
+    const tableRows =
+        series.points.map(
+            (point) =>
+                h(
+                    'tr',
+                    {
+                        key:
+                            `table-${point.workoutId}-${point.setNumber}`,
+                    },
+
+                    h(
+                        'td',
+                        null,
+                        formatShortDate(
+                            point.achievedAtUtc
+                        )
+                    ),
+
+                    h(
+                        'td',
+                        null,
+
+                        h(
+                            Link,
+                            {
+                                to:
+                                    `/workouts/${point.workoutId}`,
+                                className:
+                                    'exercise-trend-table__link',
+                            },
+                            point.workoutName
+                        )
+                    ),
+
+                    h(
+                        'td',
+                        null,
+                        `Set ${point.setNumber} · ${point.setType}`
+                    ),
+
+                    h(
+                        'td',
+                        null,
+                        formatExerciseTrendValue(
+                            series.metric,
+                            point.value,
+                            weightUnit,
+                            distanceUnit
+                        )
+                    )
+                )
+        );
+
+    const dataTable =
+        h(
+            'details',
+            {
+                className:
+                    'exercise-trend-data',
+            },
+
+            h(
+                'summary',
+                null,
+                'View chart data'
+            ),
+
+            h(
+                'div',
+                {
+                    className:
+                        'exercise-trend-table-scroll',
+                },
+
+                h(
+                    'table',
+                    {
+                        className:
+                            'exercise-trend-table',
+                    },
+
+                    h(
+                        'thead',
+                        null,
+
+                        h(
+                            'tr',
+                            null,
+
+                            h(
+                                'th',
+                                {
+                                    scope:
+                                        'col',
+                                },
+                                'Date'
+                            ),
+
+                            h(
+                                'th',
+                                {
+                                    scope:
+                                        'col',
+                                },
+                                'Workout'
+                            ),
+
+                            h(
+                                'th',
+                                {
+                                    scope:
+                                        'col',
+                                },
+                                'Set'
+                            ),
+
+                            h(
+                                'th',
+                                {
+                                    scope:
+                                        'col',
+                                },
+                                series.label
                             )
-                        )}
+                        )
+                    ),
 
-                        {chart.firstDate && (
-                            <text
-                                className="exercise-trend-chart__date-label"
-                                x={
-                                    chart.plotLeft
-                                }
-                                y="302"
-                                textAnchor="start"
-                            >
-                                {chart.firstDate}
-                            </text>
-                        )}
+                    h(
+                        'tbody',
+                        null,
+                        ...tableRows
+                    )
+                )
+            )
+        );
 
-                        {chart.lastDate && (
-                            <text
-                                className="exercise-trend-chart__date-label"
-                                x={
-                                    chart.plotRight
-                                }
-                                y="302"
-                                textAnchor="end"
-                            >
-                                {chart.lastDate}
-                            </text>
-                        )}
-                    </svg>
-                </div>
+    return h(
+        'section',
+        {
+            className:
+                'exercise-trend-section',
+            'aria-labelledby':
+                'exercise-trend-title',
+        },
 
-                <p className="exercise-trend-chart__hint">
-                    Hover over or focus on chart
-                    points to inspect the source
-                    session. The table below
-                    contains the same values.
-                </p>
-            </div>
+        h(
+            'header',
+            {
+                className:
+                    'workout-section__header',
+            },
 
-            <details className="exercise-trend-data">
-                <summary>
-                    View chart data
-                </summary>
+            h(
+                'div',
+                null,
 
-                <div className="exercise-trend-table-scroll">
-                    <table className="exercise-trend-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">
-                                    Date
-                                </th>
+                h(
+                    'p',
+                    {
+                        className:
+                            'workout-section__eyebrow',
+                    },
+                    getProgressEyebrow(
+                        history.trackingType
+                    )
+                ),
 
-                                <th scope="col">
-                                    Workout
-                                </th>
+                h(
+                    'h2',
+                    {
+                        id:
+                            'exercise-trend-title',
+                    },
+                    'Performance Trend'
+                )
+            ),
 
-                                <th scope="col">
-                                    Set
-                                </th>
+            h(
+                'span',
+                {
+                    className:
+                        'workout-section__count',
+                },
+                String(
+                    series.points.length
+                )
+            )
+        ),
 
-                                <th scope="col">
-                                    {series.label}
-                                </th>
-                            </tr>
-                        </thead>
+        h(
+            'p',
+            {
+                className:
+                    'exercise-trend-section__description',
+            },
+            'Each point represents the best finalized Set for the selected metric in one completed Workout.'
+        ),
 
-                        <tbody>
-                            {series.points.map(
-                                (point) => (
-                                    <tr
-                                        key={
-                                            `table-${point.workoutId}-${point.setNumber}`
-                                        }
-                                    >
-                                        <td>
-                                            {formatShortDate(
-                                                point
-                                                    .achievedAtUtc
-                                            )}
-                                        </td>
+        metricSelector,
 
-                                        <td>
-                                            <Link
-                                                to={`/workouts/${point.workoutId}`}
-                                                className="exercise-trend-table__link"
-                                            >
-                                                {
-                                                    point
-                                                        .workoutName
-                                                }
-                                            </Link>
-                                        </td>
+        summary,
 
-                                        <td>
-                                            Set{' '}
-                                            {
-                                                point
-                                                    .setNumber
-                                            }
-                                            {' · '}
-                                            {
-                                                point
-                                                    .setType
-                                            }
-                                        </td>
+        chartElement,
 
-                                        <td>
-                                            {formatExerciseTrendValue(
-                                                series.metric,
-                                                point.value
-                                            )}
-                                        </td>
-                                    </tr>
-                                )
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </details>
-        </section>
+        dataTable
+    );
+}
+
+function createSummaryCard(
+    label: string,
+    value: string,
+    detail: string
+) {
+    return h(
+        'article',
+        {
+            className:
+                'exercise-trend-summary-card',
+        },
+
+        h(
+            'span',
+            null,
+            label
+        ),
+
+        h(
+            'strong',
+            null,
+            value
+        ),
+
+        h(
+            'small',
+            null,
+            detail
+        )
     );
 }
 
@@ -500,10 +714,17 @@ function createChartGeometry(
     points: ExerciseTrendPoint[],
     direction: ExerciseTrendDirection
 ) {
-    const plotLeft = 70;
-    const plotRight = 735;
-    const plotTop = 24;
-    const plotBottom = 270;
+    const plotLeft =
+        70;
+
+    const plotRight =
+        735;
+
+    const plotTop =
+        24;
+
+    const plotBottom =
+        270;
 
     const plotWidth =
         plotRight -
@@ -535,7 +756,8 @@ function createChartGeometry(
 
     const padding =
         rawRange > 0
-            ? rawRange * 0.12
+            ? rawRange *
+            0.12
             : Math.max(
                 rawMaximum *
                 0.1,
@@ -597,7 +819,8 @@ function createChartGeometry(
                 const x =
                     points.length === 1
                         ? plotLeft +
-                        plotWidth / 2
+                        plotWidth /
+                        2
                         : timeRange > 0
                             ? plotLeft +
                             (
@@ -627,7 +850,8 @@ function createChartGeometry(
                     range;
 
                 const y =
-                    direction === 'higher'
+                    direction ===
+                        'higher'
                         ? plotBottom -
                         normalizedValue *
                         plotHeight
@@ -643,7 +867,8 @@ function createChartGeometry(
             }
         );
 
-    const yTickCount = 5;
+    const yTickCount =
+        5;
 
     const yTicks =
         Array.from(
@@ -663,7 +888,8 @@ function createChartGeometry(
                     );
 
                 const value =
-                    direction === 'higher'
+                    direction ===
+                        'higher'
                         ? maximum -
                         ratio *
                         range
@@ -718,7 +944,9 @@ function getProgressEyebrow(
     trackingType:
         ExerciseHistoryResponse['trackingType']
 ): string {
-    switch (trackingType) {
+    switch (
+    trackingType
+    ) {
         case 'WeightAndReps':
             return 'Strength Progress';
 
@@ -740,12 +968,17 @@ function formatPercentageChange(
     value: number | null,
     direction: ExerciseTrendDirection
 ): string {
-    if (value === null) {
+    if (
+        value ===
+        null
+    ) {
         return 'Percentage unavailable';
     }
 
     if (
-        Math.abs(value) <
+        Math.abs(
+            value
+        ) <
         0.0001
     ) {
         return 'No change from earliest';
@@ -755,14 +988,18 @@ function formatPercentageChange(
         new Intl.NumberFormat(
             undefined,
             {
-                maximumFractionDigits: 1,
+                maximumFractionDigits:
+                    1,
             }
         ).format(
-            Math.abs(value)
+            Math.abs(
+                value
+            )
         );
 
     if (
-        direction === 'lower'
+        direction ===
+        'lower'
     ) {
         return value < 0
             ? `${formatted}% faster`
@@ -784,7 +1021,9 @@ function formatShortDate(
     value: string
 ): string {
     const date =
-        new Date(value);
+        new Date(
+            value
+        );
 
     if (
         Number.isNaN(
@@ -797,18 +1036,25 @@ function formatShortDate(
     return new Intl.DateTimeFormat(
         undefined,
         {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
+            year:
+                'numeric',
+            month:
+                'short',
+            day:
+                'numeric',
         }
-    ).format(date);
+    ).format(
+        date
+    );
 }
 
 function formatAxisDate(
     value: string
 ): string {
     const date =
-        new Date(value);
+        new Date(
+            value
+        );
 
     if (
         Number.isNaN(
@@ -821,17 +1067,23 @@ function formatAxisDate(
     return new Intl.DateTimeFormat(
         undefined,
         {
-            month: 'short',
-            day: 'numeric',
+            month:
+                'short',
+            day:
+                'numeric',
         }
-    ).format(date);
+    ).format(
+        date
+    );
 }
 
 function getTimestamp(
     value: string
 ): number {
     const timestamp =
-        Date.parse(value);
+        Date.parse(
+            value
+        );
 
     return Number.isFinite(
         timestamp

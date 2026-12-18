@@ -1,12 +1,19 @@
 import {
+    createElement,
     useEffect,
     useMemo,
     useState,
 } from 'react';
 
+import { useAuth } from '../../contexts/AuthContext';
+
 import {
     getStrengthVolume,
 } from '../../services/api';
+
+import type {
+    WeightUnit,
+} from '../../types/auth';
 
 import type {
     ProgressAggregateView,
@@ -22,20 +29,36 @@ import {
     formatVolumeLoad,
 } from '../../utils/strengthVolume';
 
+import {
+    strengthVolumeFromKilograms,
+} from '../../utils/units';
+
 import '../../styles/strengthVolume.css';
 
 interface StrengthVolumePanelProps {
-    view:
-    ProgressAggregateView;
-
-    now:
-    Date;
+    view: ProgressAggregateView;
+    now: Date;
 }
+
+interface VolumeBarProps {
+    bucket: StrengthVolumeBucket;
+    maximumVolume: number;
+    weightUnit: WeightUnit;
+}
+
+const h = createElement;
 
 function StrengthVolumePanel({
     view,
     now,
 }: StrengthVolumePanelProps) {
+    const { user } =
+        useAuth();
+
+    const weightUnit: WeightUnit =
+        user?.preferredWeightUnit ??
+        'Kilograms';
+
     const [
         response,
         setResponse,
@@ -99,11 +122,12 @@ function StrengthVolumePanel({
                 );
             } finally {
                 if (
-                    !controller
-                        .signal
+                    !controller.signal
                         .aborted
                 ) {
-                    setIsLoading(false);
+                    setIsLoading(
+                        false
+                    );
                 }
             }
         }
@@ -161,384 +185,586 @@ function StrengthVolumePanel({
         );
     }
 
-    return (
-        <section
-            id="strength-volume"
-            className="strength-volume"
-            aria-labelledby="strength-volume-title"
-        >
-            <header className="strength-volume__header">
-                <div>
-                    <p className="progress-hub-card__eyebrow">
-                        Strength Workload
-                    </p>
+    const workoutCountBadge =
+        !isLoading &&
+            !error &&
+            response
+            ? h(
+                'span',
+                {
+                    className:
+                        'strength-volume__workout-count',
+                },
+                `${response.workouts.length} volume ${response.workouts.length ===
+                    1
+                    ? 'Workout'
+                    : 'Workouts'
+                }`
+            )
+            : null;
 
-                    <h2 id="strength-volume-title">
-                        Strength Volume Load
-                    </h2>
+    const header =
+        h(
+            'header',
+            {
+                className:
+                    'strength-volume__header',
+            },
 
-                    <p>
-                        Track completed external
-                        load across weighted
-                        strength Sets using
-                        weight × repetitions.
-                    </p>
-                </div>
+            h(
+                'div',
+                null,
 
-                {!isLoading &&
-                    !error &&
-                    response && (
-                        <span className="strength-volume__workout-count">
-                            {
-                                response
-                                    .workouts
-                                    .length
-                            }{' '}
-                            volume{' '}
-                            {response
-                                .workouts
-                                .length === 1
-                                ? 'Workout'
-                                : 'Workouts'}
-                        </span>
-                    )}
-            </header>
+                h(
+                    'p',
+                    {
+                        className:
+                            'progress-hub-card__eyebrow',
+                    },
+                    'Strength Workload'
+                ),
 
-            {isLoading && (
-                <div
-                    className="strength-volume__state"
-                    aria-live="polite"
-                >
-                    <strong>
-                        Loading strength volume...
-                    </strong>
+                h(
+                    'h2',
+                    {
+                        id:
+                            'strength-volume-title',
+                    },
+                    'Strength Volume Load'
+                ),
 
-                    <span>
-                        Calculating finalized
-                        weighted Set history.
-                    </span>
-                </div>
-            )}
+                h(
+                    'p',
+                    null,
+                    'Track completed external load across weighted strength Sets using weight × repetitions.'
+                )
+            ),
 
-            {!isLoading &&
-                error && (
-                    <div
-                        className="strength-volume__state strength-volume__state--error"
-                        role="alert"
-                    >
-                        <strong>
-                            Strength volume
-                            couldn't be loaded
-                        </strong>
+            workoutCountBadge
+        );
 
-                        <span>
-                            {error}
-                        </span>
+    const loadingState =
+        isLoading
+            ? h(
+                'div',
+                {
+                    className:
+                        'strength-volume__state',
 
-                        <button
-                            type="button"
-                            className="progress-hub-secondary-action"
-                            onClick={
-                                handleRetry
-                            }
-                        >
-                            Try Again
-                        </button>
-                    </div>
-                )}
+                    'aria-live':
+                        'polite',
+                },
 
-            {!isLoading &&
-                !error &&
-                response &&
-                response.workouts
-                    .length === 0 && (
-                    <div className="strength-volume__empty">
-                        <strong>
-                            No weighted strength
-                            volume yet
-                        </strong>
+                h(
+                    'strong',
+                    null,
+                    'Loading strength volume...'
+                ),
 
-                        <p>
-                            Complete a Workout
-                            containing positive-weight
-                            Weight + Reps Sets to
-                            begin building volume-load
-                            history.
-                        </p>
-                    </div>
-                )}
+                h(
+                    'span',
+                    null,
+                    'Calculating finalized weighted Set history.'
+                )
+            )
+            : null;
 
-            {!isLoading &&
-                !error &&
-                response &&
-                response.workouts
-                    .length > 0 && (
-                    <>
-                        <div className="strength-volume-summary">
-                            <article className="strength-volume-summary-card">
-                                <span>
-                                    This Week
-                                </span>
+    const errorState =
+        !isLoading &&
+            error
+            ? h(
+                'div',
+                {
+                    className:
+                        'strength-volume__state strength-volume__state--error',
 
-                                <strong>
-                                    {formatVolumeLoad(
-                                        analytics
-                                            .currentWeekVolumeLoadKg
-                                    )}
-                                </strong>
+                    role:
+                        'alert',
+                },
 
-                                <small>
-                                    Completed volume load
-                                </small>
-                            </article>
+                h(
+                    'strong',
+                    null,
+                    "Strength volume couldn't be loaded"
+                ),
 
-                            <article className="strength-volume-summary-card">
-                                <span>
-                                    This Month
-                                </span>
+                h(
+                    'span',
+                    null,
+                    error
+                ),
 
-                                <strong>
-                                    {formatVolumeLoad(
-                                        analytics
-                                            .currentMonthVolumeLoadKg
-                                    )}
-                                </strong>
+                h(
+                    'button',
+                    {
+                        type:
+                            'button',
 
-                                <small>
-                                    Completed volume load
-                                </small>
-                            </article>
+                        className:
+                            'progress-hub-secondary-action',
 
-                            <article className="strength-volume-summary-card">
-                                <span>
-                                    Volume Sets
-                                </span>
+                        onClick:
+                            handleRetry,
+                    },
+                    'Try Again'
+                )
+            )
+            : null;
 
-                                <strong>
-                                    {
-                                        analytics
-                                            .currentMonthVolumeSetCount
-                                    }
-                                </strong>
+    const emptyState =
+        !isLoading &&
+            !error &&
+            response &&
+            response.workouts.length ===
+            0
+            ? h(
+                'div',
+                {
+                    className:
+                        'strength-volume__empty',
+                },
 
-                                <small>
-                                    Eligible Sets this
-                                    month
-                                </small>
-                            </article>
+                h(
+                    'strong',
+                    null,
+                    'No weighted strength volume yet'
+                ),
 
-                            <article className="strength-volume-summary-card">
-                                <span>
-                                    8-Week Average
-                                </span>
+                h(
+                    'p',
+                    null,
+                    'Complete a Workout containing positive-weight Weight + Reps Sets to begin building volume-load history.'
+                )
+            )
+            : null;
 
-                                <strong>
-                                    {formatVolumeLoad(
-                                        analytics
-                                            .averageWeeklyVolumeLoadKg
-                                    )}
-                                </strong>
+    const content =
+        !isLoading &&
+            !error &&
+            response &&
+            response.workouts.length >
+            0
+            ? createVolumeContent(
+                view,
+                analytics,
+                selectedBuckets,
+                selectedVolume,
+                maximumVolume,
+                weightUnit
+            )
+            : null;
 
-                                <small>
-                                    Volume load per week
-                                </small>
-                            </article>
-                        </div>
+    return h(
+        'section',
+        {
+            id:
+                'strength-volume',
 
-                        <div className="strength-volume-chart-shell">
-                            <div className="strength-volume-chart__header">
-                                <div>
-                                    <strong>
-                                        {view ===
-                                            'Weeks'
-                                            ? 'Weekly Volume Load'
-                                            : 'Monthly Volume Load'}
-                                    </strong>
+            className:
+                'strength-volume',
 
-                                    <span>
-                                        {view ===
-                                            'Weeks'
-                                            ? 'Last 8 weeks'
-                                            : 'Last 6 months'}
-                                    </span>
-                                </div>
+            'aria-labelledby':
+                'strength-volume-title',
+        },
 
-                                <span>
-                                    Shared Progress period
-                                </span>
-                            </div>
+        header,
 
-                            {selectedVolume >
-                                0 ? (
-                                <div className="strength-volume-chart-scroll">
-                                    <div
-                                        className="strength-volume-chart"
-                                        style={{
-                                            gridTemplateColumns:
-                                                `repeat(${selectedBuckets.length}, minmax(64px, 1fr))`,
-                                        }}
-                                        role="img"
-                                        aria-label={
-                                            view ===
-                                                'Weeks'
-                                                ? 'Strength volume load across the last eight weeks'
-                                                : 'Strength volume load across the last six months'
-                                        }
-                                    >
-                                        {selectedBuckets.map(
-                                            (
-                                                bucket
-                                            ) => (
-                                                <VolumeBar
-                                                    key={
-                                                        bucket.key
-                                                    }
-                                                    bucket={
-                                                        bucket
-                                                    }
-                                                    maximumVolume={
-                                                        maximumVolume
-                                                    }
-                                                />
-                                            )
-                                        )}
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="strength-volume-chart__empty">
-                                    <strong>
-                                        No strength volume
-                                        in this period
-                                    </strong>
+        loadingState,
 
-                                    <span>
-                                        Older volume history
-                                        outside this range
-                                        remains unchanged.
-                                    </span>
-                                </div>
-                            )}
+        errorState,
 
-                            <p className="strength-volume-chart__hint">
-                                {view ===
-                                    'Weeks'
-                                    ? 'Weeks start Monday. The current week is a partial period.'
-                                    : 'The current month is a partial period.'}
-                            </p>
-                        </div>
+        emptyState,
 
-                        <details className="strength-volume-data">
-                            <summary>
-                                View volume data
-                            </summary>
-
-                            <div className="strength-volume-table-scroll">
-                                <table className="strength-volume-table">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">
-                                                Period
-                                            </th>
-
-                                            <th scope="col">
-                                                Volume Load
-                                            </th>
-
-                                            <th scope="col">
-                                                Workouts
-                                            </th>
-
-                                            <th scope="col">
-                                                Volume Sets
-                                            </th>
-
-                                            <th scope="col">
-                                                Top Exercise
-                                            </th>
-                                        </tr>
-                                    </thead>
-
-                                    <tbody>
-                                        {selectedBuckets.map(
-                                            (
-                                                bucket
-                                            ) => (
-                                                <tr
-                                                    key={
-                                                        `table-${bucket.key}`
-                                                    }
-                                                >
-                                                    <td>
-                                                        {
-                                                            bucket.label
-                                                        }
-                                                    </td>
-
-                                                    <td>
-                                                        {formatVolumeLoad(
-                                                            bucket
-                                                                .volumeLoadKg
-                                                        )}
-                                                    </td>
-
-                                                    <td>
-                                                        {
-                                                            bucket
-                                                                .workoutCount
-                                                        }
-                                                    </td>
-
-                                                    <td>
-                                                        {
-                                                            bucket
-                                                                .volumeSetCount
-                                                        }
-                                                    </td>
-
-                                                    <td>
-                                                        {bucket
-                                                            .topExerciseName
-                                                            ? (
-                                                                <>
-                                                                    {
-                                                                        bucket
-                                                                            .topExerciseName
-                                                                    }
-
-                                                                    {' — '}
-
-                                                                    {formatVolumeLoad(
-                                                                        bucket
-                                                                            .topExerciseVolumeLoadKg
-                                                                    )}
-                                                                </>
-                                                            )
-                                                            : '—'}
-                                                    </td>
-                                                </tr>
-                                            )
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </details>
-                    </>
-                )}
-        </section>
+        content
     );
 }
 
-interface VolumeBarProps {
-    bucket:
-    StrengthVolumeBucket;
+function createVolumeContent(
+    view: ProgressAggregateView,
+    analytics: ReturnType<
+        typeof buildStrengthVolumeAnalytics
+    >,
+    selectedBuckets:
+        StrengthVolumeBucket[],
+    selectedVolume: number,
+    maximumVolume: number,
+    weightUnit: WeightUnit
+) {
+    const summary =
+        h(
+            'div',
+            {
+                className:
+                    'strength-volume-summary',
+            },
 
-    maximumVolume:
-    number;
+            createSummaryCard(
+                'This Week',
+                formatVolumeLoad(
+                    analytics
+                        .currentWeekVolumeLoadKg,
+                    weightUnit
+                ),
+                'Completed volume load'
+            ),
+
+            createSummaryCard(
+                'This Month',
+                formatVolumeLoad(
+                    analytics
+                        .currentMonthVolumeLoadKg,
+                    weightUnit
+                ),
+                'Completed volume load'
+            ),
+
+            createSummaryCard(
+                'Volume Sets',
+                String(
+                    analytics
+                        .currentMonthVolumeSetCount
+                ),
+                'Eligible Sets this month'
+            ),
+
+            createSummaryCard(
+                '8-Week Average',
+                formatVolumeLoad(
+                    analytics
+                        .averageWeeklyVolumeLoadKg,
+                    weightUnit
+                ),
+                'Volume load per week'
+            )
+        );
+
+    const chartBars =
+        selectedBuckets.map(
+            (bucket) =>
+                h(
+                    VolumeBar,
+                    {
+                        key:
+                            bucket.key,
+
+                        bucket,
+
+                        maximumVolume,
+
+                        weightUnit,
+                    }
+                )
+        );
+
+    const chartContent =
+        selectedVolume > 0
+            ? h(
+                'div',
+                {
+                    className:
+                        'strength-volume-chart-scroll',
+                },
+
+                h(
+                    'div',
+                    {
+                        className:
+                            'strength-volume-chart',
+
+                        style: {
+                            gridTemplateColumns:
+                                `repeat(${selectedBuckets.length}, minmax(64px, 1fr))`,
+                        },
+
+                        role:
+                            'img',
+
+                        'aria-label':
+                            view ===
+                                'Weeks'
+                                ? 'Strength volume load across the last eight weeks'
+                                : 'Strength volume load across the last six months',
+                    },
+
+                    ...chartBars
+                )
+            )
+            : h(
+                'div',
+                {
+                    className:
+                        'strength-volume-chart__empty',
+                },
+
+                h(
+                    'strong',
+                    null,
+                    'No strength volume in this period'
+                ),
+
+                h(
+                    'span',
+                    null,
+                    'Older volume history outside this range remains unchanged.'
+                )
+            );
+
+    const chart =
+        h(
+            'div',
+            {
+                className:
+                    'strength-volume-chart-shell',
+            },
+
+            h(
+                'div',
+                {
+                    className:
+                        'strength-volume-chart__header',
+                },
+
+                h(
+                    'div',
+                    null,
+
+                    h(
+                        'strong',
+                        null,
+                        view ===
+                            'Weeks'
+                            ? 'Weekly Volume Load'
+                            : 'Monthly Volume Load'
+                    ),
+
+                    h(
+                        'span',
+                        null,
+                        view ===
+                            'Weeks'
+                            ? 'Last 8 weeks'
+                            : 'Last 6 months'
+                    )
+                ),
+
+                h(
+                    'span',
+                    null,
+                    'Shared Progress period'
+                )
+            ),
+
+            chartContent,
+
+            h(
+                'p',
+                {
+                    className:
+                        'strength-volume-chart__hint',
+                },
+                view === 'Weeks'
+                    ? 'Weeks start Monday. The current week is a partial period.'
+                    : 'The current month is a partial period.'
+            )
+        );
+
+    const tableRows =
+        selectedBuckets.map(
+            (bucket) =>
+                createVolumeTableRow(
+                    bucket,
+                    weightUnit
+                )
+        );
+
+    const dataTable =
+        h(
+            'details',
+            {
+                className:
+                    'strength-volume-data',
+            },
+
+            h(
+                'summary',
+                null,
+                'View volume data'
+            ),
+
+            h(
+                'div',
+                {
+                    className:
+                        'strength-volume-table-scroll',
+                },
+
+                h(
+                    'table',
+                    {
+                        className:
+                            'strength-volume-table',
+                    },
+
+                    h(
+                        'thead',
+                        null,
+
+                        h(
+                            'tr',
+                            null,
+
+                            createTableHeader(
+                                'Period'
+                            ),
+
+                            createTableHeader(
+                                'Volume Load'
+                            ),
+
+                            createTableHeader(
+                                'Workouts'
+                            ),
+
+                            createTableHeader(
+                                'Volume Sets'
+                            ),
+
+                            createTableHeader(
+                                'Top Exercise'
+                            )
+                        )
+                    ),
+
+                    h(
+                        'tbody',
+                        null,
+                        ...tableRows
+                    )
+                )
+            )
+        );
+
+    return h(
+        'div',
+        null,
+
+        summary,
+
+        chart,
+
+        dataTable
+    );
+}
+
+function createSummaryCard(
+    label: string,
+    value: string,
+    detail: string
+) {
+    return h(
+        'article',
+        {
+            className:
+                'strength-volume-summary-card',
+        },
+
+        h(
+            'span',
+            null,
+            label
+        ),
+
+        h(
+            'strong',
+            null,
+            value
+        ),
+
+        h(
+            'small',
+            null,
+            detail
+        )
+    );
+}
+
+function createTableHeader(
+    label: string
+) {
+    return h(
+        'th',
+        {
+            scope:
+                'col',
+        },
+        label
+    );
+}
+
+function createVolumeTableRow(
+    bucket:
+        StrengthVolumeBucket,
+    weightUnit:
+        WeightUnit
+) {
+    const topExercise =
+        bucket.topExerciseName
+            ? (
+                `${bucket.topExerciseName} — ` +
+                formatVolumeLoad(
+                    bucket
+                        .topExerciseVolumeLoadKg,
+                    weightUnit
+                )
+            )
+            : '—';
+
+    return h(
+        'tr',
+        {
+            key:
+                `table-${bucket.key}`,
+        },
+
+        h(
+            'td',
+            null,
+            bucket.label
+        ),
+
+        h(
+            'td',
+            null,
+            formatVolumeLoad(
+                bucket.volumeLoadKg,
+                weightUnit
+            )
+        ),
+
+        h(
+            'td',
+            null,
+            bucket.workoutCount
+        ),
+
+        h(
+            'td',
+            null,
+            bucket.volumeSetCount
+        ),
+
+        h(
+            'td',
+            null,
+            topExercise
+        )
+    );
 }
 
 function VolumeBar({
     bucket,
     maximumVolume,
+    weightUnit,
 }: VolumeBarProps) {
     const heightPercentage =
         (
@@ -549,78 +775,126 @@ function VolumeBar({
     const label =
         `${bucket.label}: ` +
         `${formatVolumeLoad(
-            bucket.volumeLoadKg
+            bucket.volumeLoadKg,
+            weightUnit
         )} across ` +
         `${bucket.workoutCount} ` +
-        `${bucket.workoutCount === 1
+        `${bucket.workoutCount ===
+            1
             ? 'Workout'
             : 'Workouts'
         } and ` +
         `${bucket.volumeSetCount} ` +
-        `${bucket.volumeSetCount === 1
+        `${bucket.volumeSetCount ===
+            1
             ? 'Set'
             : 'Sets'
         }.`;
 
-    return (
-        <div
-            className="strength-volume-bar-column"
-            aria-label={label}
-        >
-            <div className="strength-volume-bar-area">
-                <span className="strength-volume-bar__count">
-                    {formatCompactVolume(
-                        bucket.volumeLoadKg
-                    )}
-                </span>
+    const bar =
+        bucket.volumeLoadKg > 0
+            ? h(
+                'div',
+                {
+                    className:
+                        'strength-volume-bar',
 
-                {bucket.volumeLoadKg >
-                    0 ? (
-                    <div
-                        className="strength-volume-bar"
-                        style={{
-                            height:
-                                `${heightPercentage}%`,
+                    style: {
+                        height:
+                            `${heightPercentage}%`,
 
-                            minHeight:
-                                '8px',
-                        }}
-                        aria-hidden="true"
-                    />
-                ) : (
-                    <div
-                        className="strength-volume-bar__zero"
-                        aria-hidden="true"
-                    />
-                )}
-            </div>
+                        minHeight:
+                            '8px',
+                    },
 
-            <span className="strength-volume-bar__label">
-                {bucket.shortLabel}
-            </span>
-        </div>
+                    'aria-hidden':
+                        true,
+                }
+            )
+            : h(
+                'div',
+                {
+                    className:
+                        'strength-volume-bar__zero',
+
+                    'aria-hidden':
+                        true,
+                }
+            );
+
+    return h(
+        'div',
+        {
+            className:
+                'strength-volume-bar-column',
+
+            'aria-label':
+                label,
+        },
+
+        h(
+            'div',
+            {
+                className:
+                    'strength-volume-bar-area',
+            },
+
+            h(
+                'span',
+                {
+                    className:
+                        'strength-volume-bar__count',
+                },
+                formatCompactVolume(
+                    bucket.volumeLoadKg,
+                    weightUnit
+                )
+            ),
+
+            bar
+        ),
+
+        h(
+            'span',
+            {
+                className:
+                    'strength-volume-bar__label',
+            },
+            bucket.shortLabel
+        )
     );
 }
 
 function formatCompactVolume(
-    value: number
+    value: number,
+    weightUnit: WeightUnit
 ): string {
+    const converted =
+        strengthVolumeFromKilograms(
+            value,
+            weightUnit
+        );
+
     if (
-        value >= 1000000
+        converted >=
+        1000000
     ) {
         return (
             `${formatCompactNumber(
-                value / 1000000
+                converted /
+                1000000
             )}M`
         );
     }
 
     if (
-        value >= 1000
+        converted >=
+        1000
     ) {
         return (
             `${formatCompactNumber(
-                value / 1000
+                converted /
+                1000
             )}k`
         );
     }
@@ -628,9 +902,12 @@ function formatCompactVolume(
     return new Intl.NumberFormat(
         undefined,
         {
-            maximumFractionDigits: 0,
+            maximumFractionDigits:
+                0,
         }
-    ).format(value);
+    ).format(
+        converted
+    );
 }
 
 function formatCompactNumber(
@@ -639,7 +916,8 @@ function formatCompactNumber(
     return new Intl.NumberFormat(
         undefined,
         {
-            maximumFractionDigits: 1,
+            maximumFractionDigits:
+                1,
         }
     ).format(value);
 }
@@ -650,8 +928,9 @@ function getErrorMessage(
 ): string {
     return (
         error instanceof Error &&
-            error.message.trim().length >
-            0
+            error.message
+                .trim()
+                .length > 0
             ? error.message
             : fallback
     );

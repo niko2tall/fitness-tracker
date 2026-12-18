@@ -1,4 +1,6 @@
 import {
+    createElement,
+    Fragment,
     useEffect,
     useMemo,
     useState,
@@ -21,11 +23,19 @@ import DeleteBodyMeasurementDialog
     from '../components/bodyMeasurements/DeleteBodyMeasurementDialog';
 
 import {
+    useAuth,
+} from '../contexts/AuthContext';
+
+import {
     createBodyMeasurement,
     deleteBodyMeasurement,
     getBodyMeasurements,
     updateBodyMeasurement,
 } from '../services/api';
+
+import type {
+    WeightUnit,
+} from '../types/auth';
 
 import type {
     BodyMeasurement,
@@ -39,13 +49,22 @@ import {
 import {
     formatBodyWeight,
     formatBodyWeightChange,
-    type BodyWeightDisplayUnit,
+    getBodyWeightUnitAbbreviation,
 } from '../utils/bodyMeasurementUnits';
 
 import '../styles/workouts.css';
 import '../styles/bodyMeasurements.css';
 
+const h = createElement;
+
 function BodyMeasurementsPage() {
+    const { user } =
+        useAuth();
+
+    const weightUnit: WeightUnit =
+        user?.preferredWeightUnit ??
+        'Kilograms';
+
     const [
         measurements,
         setMeasurements,
@@ -57,7 +76,8 @@ function BodyMeasurementsPage() {
     const [
         isLoading,
         setIsLoading,
-    ] = useState(true);
+    ] =
+        useState(true);
 
     const [
         error,
@@ -68,22 +88,16 @@ function BodyMeasurementsPage() {
         );
 
     const [
-        weightUnit,
-        setWeightUnit,
-    ] =
-        useState<
-            BodyWeightDisplayUnit
-        >('Kilograms');
-
-    const [
         isCreateOpen,
         setIsCreateOpen,
-    ] = useState(false);
+    ] =
+        useState(false);
 
     const [
         isCreating,
         setIsCreating,
-    ] = useState(false);
+    ] =
+        useState(false);
 
     const [
         createError,
@@ -104,7 +118,8 @@ function BodyMeasurementsPage() {
     const [
         isEditing,
         setIsEditing,
-    ] = useState(false);
+    ] =
+        useState(false);
 
     const [
         editError,
@@ -125,7 +140,8 @@ function BodyMeasurementsPage() {
     const [
         isDeleting,
         setIsDeleting,
-    ] = useState(false);
+    ] =
+        useState(false);
 
     const [
         deleteError,
@@ -172,9 +188,12 @@ function BodyMeasurementsPage() {
                 );
             } finally {
                 if (
-                    !controller.signal.aborted
+                    !controller.signal
+                        .aborted
                 ) {
-                    setIsLoading(false);
+                    setIsLoading(
+                        false
+                    );
                 }
             }
         }
@@ -288,14 +307,19 @@ function BodyMeasurementsPage() {
         }
 
         setEditError(null);
-        setMeasurementToEdit(null);
+
+        setMeasurementToEdit(
+            null
+        );
     }
 
     async function handleEdit(
         request:
             CreateBodyMeasurementRequest
     ) {
-        if (!measurementToEdit) {
+        if (
+            !measurementToEdit
+        ) {
             return;
         }
 
@@ -342,11 +366,16 @@ function BodyMeasurementsPage() {
         }
 
         setDeleteError(null);
-        setMeasurementToDelete(null);
+
+        setMeasurementToDelete(
+            null
+        );
     }
 
     async function handleDelete() {
-        if (!measurementToDelete) {
+        if (
+            !measurementToDelete
+        ) {
             return;
         }
 
@@ -375,409 +404,582 @@ function BodyMeasurementsPage() {
         }
     }
 
-    return (
-        <>
-            <main className="app-shell body-measurements-page">
-                <Link
-                    to="/"
-                    className="workout-back-link"
-                >
-                    ← Dashboard
-                </Link>
+    const summary =
+        !isLoading &&
+            !error &&
+            measurements.length >
+            0
+            ? createSummary(
+                measurements,
+                latestMeasurement,
+                latestBodyFatMeasurement,
+                weightChangeKg,
+                weightUnit
+            )
+            : null;
 
-                <header className="body-measurements-header">
-                    <div>
-                        <p className="page-header__eyebrow">
-                            Progress Tracking
-                        </p>
+    const trend =
+        !isLoading &&
+            !error &&
+            measurements.length >
+            0
+            ? h(
+                BodyCompositionTrend,
+                {
+                    measurements,
 
-                        <h1>
-                            Body Measurements
-                        </h1>
-
-                        <p className="page-header__description">
-                            Record body weight and
-                            optional body-fat
-                            measurements over time.
-                        </p>
-                    </div>
-
-                    <button
-                        type="button"
-                        className="workout-button workout-button--primary"
-                        onClick={
-                            openCreateDialog
-                        }
-                    >
-                        Add Measurement
-                    </button>
-                </header>
-
-                <section className="body-measurement-unit-control">
-                    <div>
-                        <strong>
-                            Weight Display
-                        </strong>
-
-                        <span>
-                            Measurements are stored
-                            in kilograms regardless
-                            of display unit.
-                        </span>
-                    </div>
-
-                    <div
-                        className="body-measurement-unit-toggle"
-                        aria-label="Weight display unit"
-                    >
-                        <button
-                            type="button"
-                            className={
-                                weightUnit ===
-                                    'Kilograms'
-                                    ? 'body-measurement-unit-button body-measurement-unit-button--active'
-                                    : 'body-measurement-unit-button'
-                            }
-                            aria-pressed={
-                                weightUnit ===
-                                'Kilograms'
-                            }
-                            onClick={() =>
-                                setWeightUnit(
-                                    'Kilograms'
-                                )
-                            }
-                        >
-                            kg
-                        </button>
-
-                        <button
-                            type="button"
-                            className={
-                                weightUnit ===
-                                    'Pounds'
-                                    ? 'body-measurement-unit-button body-measurement-unit-button--active'
-                                    : 'body-measurement-unit-button'
-                            }
-                            aria-pressed={
-                                weightUnit ===
-                                'Pounds'
-                            }
-                            onClick={() =>
-                                setWeightUnit(
-                                    'Pounds'
-                                )
-                            }
-                        >
-                            lb
-                        </button>
-                    </div>
-                </section>
-
-                {!isLoading &&
-                    !error &&
-                    measurements.length >
-                    0 && (
-                        <section
-                            className="body-measurement-summary"
-                            aria-label="Body measurement summary"
-                        >
-                            <article className="body-measurement-summary-card">
-                                <span>
-                                    Entries
-                                </span>
-
-                                <strong>
-                                    {
-                                        measurements
-                                            .length
-                                    }
-                                </strong>
-
-                                <small>
-                                    Recorded measurements
-                                </small>
-                            </article>
-
-                            <article className="body-measurement-summary-card">
-                                <span>
-                                    Latest Weight
-                                </span>
-
-                                <strong>
-                                    {latestMeasurement
-                                        ? formatBodyWeight(
-                                            latestMeasurement
-                                                .weightKg,
-                                            weightUnit
-                                        )
-                                        : '—'}
-                                </strong>
-
-                                <small>
-                                    {latestMeasurement
-                                        ? formatDateTime(
-                                            latestMeasurement
-                                                .recordedAtUtc
-                                        )
-                                        : 'No measurements'}
-                                </small>
-                            </article>
-
-                            <article className="body-measurement-summary-card">
-                                <span>
-                                    Change Since First
-                                </span>
-
-                                <strong>
-                                    {weightChangeKg !==
-                                        null
-                                        ? formatBodyWeightChange(
-                                            weightChangeKg,
-                                            weightUnit
-                                        )
-                                        : '—'}
-                                </strong>
-
-                                <small>
-                                    Latest minus earliest
-                                </small>
-                            </article>
-
-                            <article className="body-measurement-summary-card">
-                                <span>
-                                    Latest Body Fat
-                                </span>
-
-                                <strong>
-                                    {latestBodyFatMeasurement
-                                        ?.bodyFatPercentage !==
-                                        null &&
-                                        latestBodyFatMeasurement
-                                            ?.bodyFatPercentage !==
-                                        undefined
-                                        ? `${latestBodyFatMeasurement.bodyFatPercentage}%`
-                                        : '—'}
-                                </strong>
-
-                                <small>
-                                    {latestBodyFatMeasurement
-                                        ? formatDateTime(
-                                            latestBodyFatMeasurement
-                                                .recordedAtUtc
-                                        )
-                                        : 'Not recorded'}
-                                </small>
-                            </article>
-                        </section>
-                    )}
-
-                {!isLoading &&
-                    !error &&
-                    measurements.length >
-                    0 && (
-                        <BodyCompositionTrend
-                            measurements={
-                                measurements
-                            }
-                            weightUnit={
-                                weightUnit
-                            }
-                        />
-                    )}
-
-                {isLoading && (
-                    <section
-                        className="workout-state-panel"
-                        aria-live="polite"
-                    >
-                        <h2>
-                            Loading measurements...
-                        </h2>
-
-                        <p>
-                            Retrieving your body
-                            measurement history.
-                        </p>
-                    </section>
-                )}
-
-                {!isLoading &&
-                    error && (
-                        <section
-                            className="workout-state-panel workout-state-panel--error"
-                            role="alert"
-                        >
-                            <h2>
-                                Measurements couldn't
-                                be loaded
-                            </h2>
-
-                            <p>
-                                {error}
-                            </p>
-                        </section>
-                    )}
-
-                {!isLoading &&
-                    !error &&
-                    measurements.length ===
-                    0 && (
-                        <section className="body-measurement-empty">
-                            <p className="workout-empty-state__eyebrow">
-                                No measurements yet
-                            </p>
-
-                            <h2>
-                                Start your body
-                                composition history
-                            </h2>
-
-                            <p>
-                                Add your first
-                                measurement to begin
-                                building body-weight
-                                and body-composition
-                                progress data.
-                            </p>
-
-                            <button
-                                type="button"
-                                className="workout-button workout-button--primary"
-                                onClick={
-                                    openCreateDialog
-                                }
-                            >
-                                Add First Measurement
-                            </button>
-                        </section>
-                    )}
-
-                {!isLoading &&
-                    !error &&
-                    measurements.length >
-                    0 && (
-                        <section className="body-measurement-history">
-                            <header className="workout-section__header">
-                                <div>
-                                    <p className="workout-section__eyebrow">
-                                        Measurement History
-                                    </p>
-
-                                    <h2>
-                                        Recorded Measurements
-                                    </h2>
-                                </div>
-
-                                <span className="workout-section__count">
-                                    {
-                                        measurements
-                                            .length
-                                    }
-                                </span>
-                            </header>
-
-                            <div className="body-measurement-list">
-                                {measurements.map(
-                                    (measurement) => (
-                                        <BodyMeasurementCard
-                                            key={
-                                                measurement.id
-                                            }
-                                            measurement={
-                                                measurement
-                                            }
-                                            weightUnit={
-                                                weightUnit
-                                            }
-                                            onEdit={
-                                                openEditDialog
-                                            }
-                                            onDelete={
-                                                openDeleteDialog
-                                            }
-                                        />
-                                    )
-                                )}
-                            </div>
-                        </section>
-                    )}
-            </main>
-
-            <BodyMeasurementDialog
-                isOpen={
-                    isCreateOpen
+                    weightUnit,
                 }
-                mode="create"
-                measurement={null}
-                weightUnit={
-                    weightUnit
-                }
-                isSubmitting={
-                    isCreating
-                }
-                error={
-                    createError
-                }
-                onClose={
-                    closeCreateDialog
-                }
-                onSubmit={
-                    handleCreate
-                }
-            />
+            )
+            : null;
 
-            <BodyMeasurementDialog
-                isOpen={
+    const loadingState =
+        isLoading
+            ? h(
+                'section',
+                {
+                    className:
+                        'workout-state-panel',
+
+                    'aria-live':
+                        'polite',
+                },
+
+                h(
+                    'h2',
+                    null,
+                    'Loading measurements...'
+                ),
+
+                h(
+                    'p',
+                    null,
+                    'Retrieving your body measurement history.'
+                )
+            )
+            : null;
+
+    const errorState =
+        !isLoading &&
+            error
+            ? h(
+                'section',
+                {
+                    className:
+                        'workout-state-panel workout-state-panel--error',
+
+                    role:
+                        'alert',
+                },
+
+                h(
+                    'h2',
+                    null,
+                    "Measurements couldn't be loaded"
+                ),
+
+                h(
+                    'p',
+                    null,
+                    error
+                )
+            )
+            : null;
+
+    const emptyState =
+        !isLoading &&
+            !error &&
+            measurements.length ===
+            0
+            ? h(
+                'section',
+                {
+                    className:
+                        'body-measurement-empty',
+                },
+
+                h(
+                    'p',
+                    {
+                        className:
+                            'workout-empty-state__eyebrow',
+                    },
+                    'No measurements yet'
+                ),
+
+                h(
+                    'h2',
+                    null,
+                    'Start your body composition history'
+                ),
+
+                h(
+                    'p',
+                    null,
+                    'Add your first measurement to begin building body-weight and body-composition progress data.'
+                ),
+
+                h(
+                    'button',
+                    {
+                        type:
+                            'button',
+
+                        className:
+                            'workout-button workout-button--primary',
+
+                        onClick:
+                            openCreateDialog,
+                    },
+                    'Add First Measurement'
+                )
+            )
+            : null;
+
+    const history =
+        !isLoading &&
+            !error &&
+            measurements.length >
+            0
+            ? createHistory(
+                measurements,
+                weightUnit,
+                openEditDialog,
+                openDeleteDialog
+            )
+            : null;
+
+    const page =
+        h(
+            'main',
+            {
+                className:
+                    'app-shell body-measurements-page',
+            },
+
+            h(
+                Link,
+                {
+                    to:
+                        '/',
+
+                    className:
+                        'workout-back-link',
+                },
+                '← Dashboard'
+            ),
+
+            h(
+                'header',
+                {
+                    className:
+                        'body-measurements-header',
+                },
+
+                h(
+                    'div',
+                    null,
+
+                    h(
+                        'p',
+                        {
+                            className:
+                                'page-header__eyebrow',
+                        },
+                        'Progress Tracking'
+                    ),
+
+                    h(
+                        'h1',
+                        null,
+                        'Body Measurements'
+                    ),
+
+                    h(
+                        'p',
+                        {
+                            className:
+                                'page-header__description',
+                        },
+                        'Record body weight and optional body-fat measurements over time.'
+                    )
+                ),
+
+                h(
+                    'button',
+                    {
+                        type:
+                            'button',
+
+                        className:
+                            'workout-button workout-button--primary',
+
+                        onClick:
+                            openCreateDialog,
+                    },
+                    'Add Measurement'
+                )
+            ),
+
+            createUnitPreferenceNotice(
+                weightUnit
+            ),
+
+            summary,
+
+            trend,
+
+            loadingState,
+
+            errorState,
+
+            emptyState,
+
+            history
+        );
+
+    const createDialog =
+        h(
+            BodyMeasurementDialog,
+            {
+                isOpen:
+                    isCreateOpen,
+
+                mode:
+                    'create',
+
+                measurement:
+                    null,
+
+                weightUnit,
+
+                isSubmitting:
+                    isCreating,
+
+                error:
+                    createError,
+
+                onClose:
+                    closeCreateDialog,
+
+                onSubmit:
+                    handleCreate,
+            }
+        );
+
+    const editDialog =
+        h(
+            BodyMeasurementDialog,
+            {
+                isOpen:
                     measurementToEdit !==
-                    null
-                }
-                mode="edit"
-                measurement={
-                    measurementToEdit
-                }
-                weightUnit={
-                    weightUnit
-                }
-                isSubmitting={
-                    isEditing
-                }
-                error={
-                    editError
-                }
-                onClose={
-                    closeEditDialog
-                }
-                onSubmit={
-                    handleEdit
-                }
-            />
+                    null,
 
-            <DeleteBodyMeasurementDialog
-                isOpen={
+                mode:
+                    'edit',
+
+                measurement:
+                    measurementToEdit,
+
+                weightUnit,
+
+                isSubmitting:
+                    isEditing,
+
+                error:
+                    editError,
+
+                onClose:
+                    closeEditDialog,
+
+                onSubmit:
+                    handleEdit,
+            }
+        );
+
+    const deleteDialog =
+        h(
+            DeleteBodyMeasurementDialog,
+            {
+                isOpen:
                     measurementToDelete !==
-                    null
-                }
-                measurement={
-                    measurementToDelete
-                }
-                weightUnit={
+                    null,
+
+                measurement:
+                    measurementToDelete,
+
+                weightUnit,
+
+                isSubmitting:
+                    isDeleting,
+
+                error:
+                    deleteError,
+
+                onClose:
+                    closeDeleteDialog,
+
+                onConfirm:
+                    handleDelete,
+            }
+        );
+
+    return h(
+        Fragment,
+        null,
+
+        page,
+
+        createDialog,
+
+        editDialog,
+
+        deleteDialog
+    );
+}
+
+function createUnitPreferenceNotice(
+    weightUnit: WeightUnit
+) {
+    return h(
+        'section',
+        {
+            className:
+                'body-measurement-unit-control',
+        },
+
+        h(
+            'div',
+            null,
+
+            h(
+                'strong',
+                null,
+                'Weight Display'
+            ),
+
+            h(
+                'span',
+                null,
+                `Using ${getBodyWeightUnitAbbreviation(
                     weightUnit
-                }
-                isSubmitting={
-                    isDeleting
-                }
-                error={
-                    deleteError
-                }
-                onClose={
-                    closeDeleteDialog
-                }
-                onConfirm={
-                    handleDelete
-                }
-            />
-        </>
+                )} from your profile settings. Measurements remain stored in kilograms.`
+            )
+        ),
+
+        h(
+            Link,
+            {
+                to:
+                    '/settings',
+
+                className:
+                    'workout-back-link',
+            },
+            'Change in Settings'
+        )
+    );
+}
+
+function createSummary(
+    measurements:
+        BodyMeasurement[],
+    latestMeasurement:
+        BodyMeasurement | null,
+    latestBodyFatMeasurement:
+        BodyMeasurement | null,
+    weightChangeKg:
+        number | null,
+    weightUnit:
+        WeightUnit
+) {
+    return h(
+        'section',
+        {
+            className:
+                'body-measurement-summary',
+
+            'aria-label':
+                'Body measurement summary',
+        },
+
+        createSummaryCard(
+            'Entries',
+            String(
+                measurements.length
+            ),
+            'Recorded measurements'
+        ),
+
+        createSummaryCard(
+            'Latest Weight',
+            latestMeasurement
+                ? formatBodyWeight(
+                    latestMeasurement
+                        .weightKg,
+                    weightUnit
+                )
+                : '—',
+            latestMeasurement
+                ? formatDateTime(
+                    latestMeasurement
+                        .recordedAtUtc
+                )
+                : 'No measurements'
+        ),
+
+        createSummaryCard(
+            'Change Since First',
+            weightChangeKg !==
+                null
+                ? formatBodyWeightChange(
+                    weightChangeKg,
+                    weightUnit
+                )
+                : '—',
+            'Latest minus earliest'
+        ),
+
+        createSummaryCard(
+            'Latest Body Fat',
+            latestBodyFatMeasurement
+                ?.bodyFatPercentage !==
+                null &&
+                latestBodyFatMeasurement
+                    ?.bodyFatPercentage !==
+                undefined
+                ? `${latestBodyFatMeasurement.bodyFatPercentage}%`
+                : '—',
+            latestBodyFatMeasurement
+                ? formatDateTime(
+                    latestBodyFatMeasurement
+                        .recordedAtUtc
+                )
+                : 'Not recorded'
+        )
+    );
+}
+
+function createSummaryCard(
+    label: string,
+    value: string,
+    detail: string
+) {
+    return h(
+        'article',
+        {
+            className:
+                'body-measurement-summary-card',
+        },
+
+        h(
+            'span',
+            null,
+            label
+        ),
+
+        h(
+            'strong',
+            null,
+            value
+        ),
+
+        h(
+            'small',
+            null,
+            detail
+        )
+    );
+}
+
+function createHistory(
+    measurements:
+        BodyMeasurement[],
+    weightUnit:
+        WeightUnit,
+    onEdit: (
+        measurement:
+            BodyMeasurement
+    ) => void,
+    onDelete: (
+        measurement:
+            BodyMeasurement
+    ) => void
+) {
+    const cards =
+        measurements.map(
+            (measurement) =>
+                h(
+                    BodyMeasurementCard,
+                    {
+                        key:
+                            measurement.id,
+
+                        measurement,
+
+                        weightUnit,
+
+                        onEdit,
+
+                        onDelete,
+                    }
+                )
+        );
+
+    return h(
+        'section',
+        {
+            className:
+                'body-measurement-history',
+        },
+
+        h(
+            'header',
+            {
+                className:
+                    'workout-section__header',
+            },
+
+            h(
+                'div',
+                null,
+
+                h(
+                    'p',
+                    {
+                        className:
+                            'workout-section__eyebrow',
+                    },
+                    'Measurement History'
+                ),
+
+                h(
+                    'h2',
+                    null,
+                    'Recorded Measurements'
+                )
+            ),
+
+            h(
+                'span',
+                {
+                    className:
+                        'workout-section__count',
+                },
+                String(
+                    measurements.length
+                )
+            )
+        ),
+
+        h(
+            'div',
+            {
+                className:
+                    'body-measurement-list',
+            },
+            ...cards
+        )
     );
 }
 
@@ -805,7 +1007,9 @@ function getTimestamp(
     value: string
 ): number {
     const timestamp =
-        Date.parse(value);
+        Date.parse(
+            value
+        );
 
     return Number.isFinite(
         timestamp
@@ -820,8 +1024,9 @@ function getErrorMessage(
 ): string {
     return (
         error instanceof Error &&
-            error.message.trim().length >
-            0
+            error.message
+                .trim()
+                .length > 0
             ? error.message
             : fallback
     );
